@@ -13,6 +13,7 @@ from __future__ import annotations
 import logging
 import os
 import stat
+import sys
 import threading
 
 import pypdfium2
@@ -23,7 +24,7 @@ from .errors import DocumentRejected, InvalidInputError, NotFoundError
 from .flash._limits import ParseBudget, ParseBudgetExceeded
 from .text import scrub_surrogates
 
-__all__ = ["HEADER_WINDOW", "PDFIUM_LOCK", "open_pdf", "plain_page_texts"]
+__all__ = ["HEADER_WINDOW", "PDFIUM_LOCK", "load_document", "open_pdf", "plain_page_texts"]
 
 log = logging.getLogger("glosa.pdf")
 
@@ -42,6 +43,60 @@ _TEXT_FIXES = str.maketrans({"\x02": "-", "\x00": None})
 #: in a per-document cache until the document closes, so the pages of a longer
 #: document are read in runs of this many, each from a freshly opened copy.
 REOPEN_PAGES = 32
+
+
+# FPDF_GetLastError() codes, worded as pypdfium2 words them.
+_PDFIUM_ERRORS = {
+    pdfium_c.FPDF_ERR_UNKNOWN: "Unknown error",
+    pdfium_c.FPDF_ERR_FILE: "File access error",
+    pdfium_c.FPDF_ERR_FORMAT: "Data format error",
+    pdfium_c.FPDF_ERR_PASSWORD: "Incorrect password error",
+    pdfium_c.FPDF_ERR_SECURITY: "Unsupported security scheme error",
+    pdfium_c.FPDF_ERR_PAGE: "Page not found or content error",
+}
+
+# How pypdfium2 encodes a path for FPDF_LoadDocument.
+_PATH_ERRORS = "strict" if sys.platform.startswith("win32") else "surrogateescape"
+
+
+def load_document(path: str | os.PathLike[str], label: str = "the PDF") -> pypdfium2.PdfDocument:
+    """Open ``path`` with PDFium and return the document; the caller closes it.
+
+    ``label`` starts every error message, such as ``"the PDF report.pdf"``.
+    Acquires :data:`PDFIUM_LOCK` (re-entrant).
+
+    pypdfium2 cannot be asked to do this: it reports a document with no pages
+    as a failed load and attaches ``FPDF_GetLastError()``, but PDFium sets no
+    error for that case, so the code is whatever an earlier failure left (on
+    Linux and macOS it survives until the next failure; Windows usually clears
+    it in between). Loading through the raw API keeps the two cases apart: a
+    failed load always comes with a fresh code, and a loaded document with no
+    pages needs none.
+
+    Raises:
+        FileNotFoundError: ``path`` is not a file (as pypdfium2 raises it).
+        DocumentRejected: PDFium cannot open the file, it needs a password or
+            an unsupported security handler, or it has no pages.
+    """
+    full = os.path.realpath(os.path.expanduser(os.fspath(path)))  # as pypdfium2 resolves it
+    if not os.path.isfile(full):
+        raise FileNotFoundError(full)
+    encoded = (full + "\x00").encode("utf-8", errors=_PATH_ERRORS)
+    with PDFIUM_LOCK:
+        handle = pdfium_c.FPDF_LoadDocument(encoded, None)
+        if not handle:
+            code = pdfium_c.FPDF_GetLastError()
+            if code == pdfium_c.FPDF_ERR_PASSWORD:
+                raise DocumentRejected(f"{label} is encrypted and needs a password; decrypt it before indexing")
+            if code == pdfium_c.FPDF_ERR_SECURITY:
+                raise DocumentRejected(f"{label} is encrypted with an unsupported security handler")
+            # PDFium's error class never quotes the file's content.
+            reason = _PDFIUM_ERRORS.get(code, "no reason given")
+            raise DocumentRejected(f"{label} could not be opened (PDFium: {reason})")
+        if pdfium_c.FPDF_GetPageCount(handle) < 1:
+            pdfium_c.FPDF_CloseDocument(handle)
+            raise DocumentRejected(f"{label} has no pages (its page tree is empty or unreadable)")
+        return pypdfium2.PdfDocument(handle)
 
 
 def _display_name(path: str) -> str:
@@ -111,29 +166,9 @@ def open_pdf(path: str | os.PathLike[str], limits: Limits = DEFAULT_LIMITS) -> p
     _check_file(full, limits)
     name = _display_name(full)
     with PDFIUM_LOCK:
-        try:
-            pdf = pypdfium2.PdfDocument(full)
-        except pypdfium2.PdfiumError as exc:
-            code = getattr(exc, "err_code", None)
-            if code == pdfium_c.FPDF_ERR_PASSWORD:
-                raise DocumentRejected(
-                    f"the PDF {name} is encrypted and needs a password; decrypt it before indexing"
-                ) from None
-            if code == pdfium_c.FPDF_ERR_SECURITY:
-                raise DocumentRejected(
-                    f"the PDF {name} is encrypted with an unsupported security handler"
-                ) from None
-            if code == pdfium_c.FPDF_ERR_SUCCESS:
-                # PDFium fails "successfully" when the page tree is empty or missing.
-                raise DocumentRejected(
-                    f"the PDF {name} has no pages (its page tree is empty or unreadable)"
-                ) from None
-            # PDFium's message names only its error class, never file content.
-            raise DocumentRejected(f"the PDF {name} could not be opened ({exc})") from None
+        pdf = load_document(full, f"the PDF {name}")
         try:
             n_pages = len(pdf)
-            if n_pages <= 0:
-                raise DocumentRejected(f"the PDF {name} has no pages")
             if n_pages > limits.max_pages:
                 raise DocumentRejected(
                     f"the PDF {name} has {n_pages} pages, more than the limit of {limits.max_pages}"

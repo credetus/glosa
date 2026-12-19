@@ -1,0 +1,9 @@
+# Store text files with LF line endings (checkouts follow core.autocrlf).
+* text=auto
+
+# The golden files are compared byte for byte: LF in every checkout, Windows included.
+tests/golden/** text eol=lf
+
+# Binary data: never converted.
+*.bin binary
+*.pdf binary

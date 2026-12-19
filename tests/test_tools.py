@@ -77,6 +77,26 @@ def store(tmp_path: Path) -> DocStore:
     return PatchableStore(tmp_path / "store")
 
 
+@pytest.fixture
+def ticking_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    """One second between added documents.
+
+    The store lists newest first and breaks ties by (random) id, so documents
+    added within the same millisecond, as on a fast disk, would list by id.
+    """
+    from datetime import datetime, timedelta, timezone
+
+    from glosa import store as store_mod
+
+    base = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    ticks = iter(range(1, 1_000_000))
+    monkeypatch.setattr(
+        store_mod,
+        "_utc_now_iso",
+        lambda: (base + timedelta(seconds=next(ticks))).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+    )
+
+
 def add(
     store: DocStore,
     name: str,
@@ -273,6 +293,7 @@ def test_browse_success_envelope(store: DocStore) -> None:
         assert "id" not in doc  # the model never sees ids
 
 
+@pytest.mark.usefixtures("ticking_clock")
 def test_browse_paging(store: DocStore) -> None:
     for i in range(5):
         add(store, f"doc{i}.pdf")
@@ -326,6 +347,7 @@ def test_browse_offset_past_end(store: DocStore) -> None:
     assert "1 document(s) in total" in payload["next_steps"]["options"][0]
 
 
+@pytest.mark.usefixtures("ticking_clock")
 def test_browse_respects_char_budget(store: DocStore) -> None:
     for i in range(30):
         add(store, f"doc{i:02d}.pdf", description=f"{i} " + "d" * 5000)

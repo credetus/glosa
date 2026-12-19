@@ -2,20 +2,32 @@
 
 No corpus PDF has glyphs below 1.5 pt with an identity matrix, so the
 "hold the page open, size the font over the whole document, re-extract" path
-is checked on a generated four-page PDF instead. The expected values were
+is checked on a generated four-page PDF instead. Every expected value was
 recorded from the reference engine (pageindex 0.8.13, sequential, patched
-config, see tests/golden/README.md) on exactly these bytes.
+config, see tests/golden/README.md) on exactly these bytes, with pypdfium2
+5.15.2 (PDFium 159.0.8149.0).
+
+The PDF does not embed its Helvetica, so PDFium draws it with a substitute:
+Arial on Windows, Helvetica on macOS (both give the same values), and on a
+Linux machine with neither its own built-in "Chrom Sans OTF", whose taller
+glyphs move the measured top edge and font size. The outline and the page
+texts do not depend on the substitute; the span values are recorded per
+substitute (on Windows 11, and on Ubuntu 26.04 with only the DejaVu and Ubuntu
+fonts, which GitHub's ubuntu-latest runner matches).
 """
 
 from __future__ import annotations
 
+import ctypes
 import hashlib
 import json
 import math
 from pathlib import Path
+from typing import Any
+
+import pytest
 
 PDF_SHA256 = "d4b425ddad1a9a37ae0e1519ed979a904080c3f9047f483c97b651b415351bee"
-SPANS_SHA256 = "ff555fd66ae5312d9bf1c68ef92a6c7ee52d5c43fb9a23fffd109e1f0227a5fd"
 PAGE_TEXT_SHA256 = [
     "2f15ff7e67e82ed9bf32395ec379027c78e59a41d9430a7beb370dc3ff8bf22e",
     "2e0762745729fb759d76dbbf4bdda70dc8b529c333e24f2e877e0e9ce5068e42",
@@ -30,12 +42,31 @@ STRUCTURE = [
     {"title": "5 Conclusion", "node_id": "0004", "start_index": 3, "end_index": 3},
     {"title": "References", "node_id": "0005", "start_index": 4, "end_index": 4},
 ]
-TINY_SPANS = [
-    [["tiny one point note on page one", 72.0, 560.0, 86.01, 561.364, 1.3644, "Helvetica"]],
-    [["another tiny caption 1.2pt", 300.0, 400.0, 313.475, 401.364, 1.3644, "Helvetica"]],
-    [],
-    [["end note at point eight", 72.0, 300.0, 79.917, 301.364, 1.3644, "Helvetica"]],
-]
+
+# (spans below 3 pt per page, sha256 of every span record) for each substitute.
+_ARIAL_METRICS = (
+    [
+        [["tiny one point note on page one", 72.0, 560.0, 86.01, 561.364, 1.3644, "Helvetica"]],
+        [["another tiny caption 1.2pt", 300.0, 400.0, 313.475, 401.364, 1.3644, "Helvetica"]],
+        [],
+        [["end note at point eight", 72.0, 300.0, 79.917, 301.364, 1.3644, "Helvetica"]],
+    ],
+    "ff555fd66ae5312d9bf1c68ef92a6c7ee52d5c43fb9a23fffd109e1f0227a5fd",
+)
+_PDFIUM_BUILTIN = (
+    [
+        [["tiny one point note on page one", 72.0, 560.0, 86.01, 561.373, 1.3728, "Helvetica"]],
+        [["another tiny caption 1.2pt", 300.0, 400.0, 313.475, 401.373, 1.3728, "Helvetica"]],
+        [],
+        [["end note at point eight", 72.0, 300.0, 79.917, 301.373, 1.3728, "Helvetica"]],
+    ],
+    "0c3523e2c0393290a5cb193eb11883c4cf021ef0dfe5f4f7527e039caed4a5a6",
+)
+SPANS_BY_SUBSTITUTE = {
+    "Arial": _ARIAL_METRICS,
+    "Helvetica": _ARIAL_METRICS,
+    "Chrom Sans OTF": _PDFIUM_BUILTIN,
+}
 
 
 def _build_pdf(pages: list[str]) -> bytes:
@@ -101,16 +132,40 @@ def _num(value: float, ndigits: int) -> float | str:
     return round(value, ndigits) if math.isfinite(value) else repr(value)
 
 
-def test_held_page_path_matches_reference(tmp_path: Path) -> None:
-    import pypdfium2
-
-    from glosa.flash import extract_toc
-    from glosa.flash.parser_pdfium_charlevel import parse_charlevel_meta, pipeline
-
+@pytest.fixture
+def small_print(tmp_path: Path) -> Path:
     data = small_print_pdf()
     assert hashlib.sha256(data).hexdigest() == PDF_SHA256
     path = tmp_path / "small_print.pdf"
     path.write_bytes(data)
+    return path
+
+
+def _helvetica_substitute(pdf: Any) -> str:
+    """The family of the font PDFium draws the PDF's (not embedded) Helvetica with."""
+    import pypdfium2.raw as pdfium_c
+
+    page = pdf[3]
+    textpage = page.get_textpage()
+    try:
+        n = pdfium_c.FPDFText_CountChars(textpage.raw)
+        text = "".join(chr(pdfium_c.FPDFText_GetUnicode(textpage.raw, i)) for i in range(n))
+        obj = pdfium_c.FPDFText_GetTextObject(textpage.raw, text.index("end note"))  # an /F1 glyph
+        font = pdfium_c.FPDFTextObj_GetFont(obj)
+        size = pdfium_c.FPDFFont_GetFamilyName(font, None, 0)
+        buf = ctypes.create_string_buffer(size)
+        pdfium_c.FPDFFont_GetFamilyName(font, buf, size)
+        return buf.value.decode("utf-8", "replace")
+    finally:
+        textpage.close()
+        page.close()
+
+
+def _parse(path: Path) -> tuple[list[dict], list[list[list[Any]]], str]:
+    """(what the document-wide sizing returned, span records per page, Helvetica's substitute)."""
+    import pypdfium2
+
+    from glosa.flash.parser_pdfium_charlevel import parse_charlevel_meta, pipeline
 
     sized: list[dict] = []
     original = pipeline._type3_size_by_font
@@ -125,12 +180,11 @@ def test_held_page_path_matches_reference(tmp_path: Path) -> None:
         pdf = pypdfium2.PdfDocument(str(path))
         try:
             spans, _meta = parse_charlevel_meta(pdf)
+            substitute = _helvetica_substitute(pdf)
         finally:
             pdf.close()
     finally:
         pipeline._type3_size_by_font = original
-    assert len(sized) == 1 and len(sized[0]) == 1  # one tiny font, sized once over the document
-
     records = [
         [
             [s.text, _num(s.left_edge(), 3), _num(s.bottom_edge(), 3), _num(s.right_edge(), 3),
@@ -139,14 +193,29 @@ def test_held_page_path_matches_reference(tmp_path: Path) -> None:
         ]
         for page in spans
     ]
-    assert [[r for r in page if r[5] < 3] for page in records] == TINY_SPANS
-    assert hashlib.sha256(json.dumps(records, ensure_ascii=True).encode()).hexdigest() == SPANS_SHA256
+    return sized, records, substitute
+
+
+def test_held_page_path_matches_reference(small_print: Path) -> None:
+    from glosa.flash import extract_toc
+
+    sized, _records, _substitute = _parse(small_print)
+    assert len(sized) == 1 and len(sized[0]) == 1  # one tiny font, sized once over the document
 
     for flag in (True, False):
-        result = extract_toc(path, use_embedded_toc=flag)
+        result = extract_toc(small_print, use_embedded_toc=flag)
         assert result["structure"] == STRUCTURE
         assert result["toc_source"] == "detected"
         assert result["doc_title"] == "A Study of Small Print"
         assert result["has_abstract_or_references_section"] is True
         texts = [hashlib.sha256(t.encode("utf-8", "surrogatepass")).hexdigest() for t in result["page_texts"]]
         assert texts == PAGE_TEXT_SHA256
+
+
+def test_held_page_spans_match_reference(small_print: Path) -> None:
+    _sized, records, substitute = _parse(small_print)
+    if substitute not in SPANS_BY_SUBSTITUTE:
+        pytest.skip(f"no reference spans recorded for Helvetica drawn with {substitute!r}")
+    tiny, digest = SPANS_BY_SUBSTITUTE[substitute]
+    assert [[r for r in page if r[5] < 3] for page in records] == tiny
+    assert hashlib.sha256(json.dumps(records, ensure_ascii=True).encode()).hexdigest() == digest

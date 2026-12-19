@@ -68,13 +68,9 @@ def extract_toc(
 
     owned = None
     if isinstance(pdf, (str, os.PathLike)):
-        import pypdfium2
+        from ..pdf import load_document
 
-        try:
-            owned = pdf = pypdfium2.PdfDocument(os.fspath(pdf))
-        except pypdfium2.PdfiumError as exc:
-            # PDFium's message names only its error class, never the file's content.
-            raise DocumentRejected(f"the PDF could not be opened ({exc})") from exc
+        owned = pdf = load_document(pdf)
     try:
         n_pages = len(pdf)
         if n_pages > limits.max_pages:

@@ -364,22 +364,53 @@ def test_garbage_after_magic_is_rejected(srv: MockLLM, tmp_path: Path) -> None:
     assert srv.requests == []
 
 
-def test_pdf_without_pages_is_rejected_clearly(srv: MockLLM, tmp_path: Path) -> None:
+def _zero_page_pdf() -> bytes:
     body = (
         b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
         b"2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\n"
     )
     xref = len(body)
-    body += (
+    return body + (
         b"xref\n0 3\n0000000000 65535 f \n0000000009 00000 n \n0000000052 00000 n \n"
         b"trailer<</Size 3/Root 1 0 R>>\nstartxref\n" + str(xref).encode() + b"\n%%EOF\n"
     )
+
+
+def test_pdf_without_pages_is_rejected_clearly(srv: MockLLM, tmp_path: Path) -> None:
     zero = tmp_path / "zero.pdf"
-    zero.write_bytes(body)
+    zero.write_bytes(_zero_page_pdf())
     for mode in ("flash", "standard"):
         with pytest.raises(DocumentRejected, match="has no pages") as ei:
             _client(srv, tmp_path / "lib").submit_document(zero, mode=mode)
         assert "Success" not in str(ei.value)
+    assert srv.requests == []
+
+
+def test_pdf_without_pages_after_failed_opens(srv: MockLLM, tmp_path: Path) -> None:
+    """PDFium sets no error for a PDF without pages: an earlier failure's code must not leak.
+
+    On Linux and macOS ``FPDF_GetLastError()`` keeps the last failure's code,
+    so reading it here once reported a damaged PDF or a password.
+    """
+    from glosa.flash import extract_toc
+
+    zero = tmp_path / "zero.pdf"
+    zero.write_bytes(_zero_page_pdf())
+    broken = tmp_path / "broken.pdf"
+    broken.write_bytes(b"%PDF-1.7\n" + bytes(range(256)) * 40)
+    locked = tmp_path / "locked.pdf"
+    locked.write_bytes(_encrypted_pdf())
+    client = _client(srv, tmp_path / "lib")
+    for before, reason in ((broken, "could not be opened"), (locked, "password")):
+        with pytest.raises(DocumentRejected, match=reason):
+            client.submit_document(before)
+        for mode in ("flash", "standard"):
+            with pytest.raises(DocumentRejected, match="has no pages"):
+                client.submit_document(zero, mode=mode)
+        with pytest.raises(DocumentRejected, match=reason):
+            extract_toc(before)  # the flash API opens a path itself
+        with pytest.raises(DocumentRejected, match="has no pages"):
+            extract_toc(zero)
     assert srv.requests == []
 
 
