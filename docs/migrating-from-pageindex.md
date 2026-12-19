@@ -1,0 +1,61 @@
+# Migrating from pageindex
+
+glosa is a slim, local-only rewrite of pageindex 0.8.13's local mode. Method
+names and arguments are kept, and the return values are plain and snake_case:
+
+| pageindex | glosa |
+|---|---|
+| `from pageindex import PageIndexClient` | `from glosa import GlosaClient` |
+| `import pageindex.utils as utils` | `from glosa import utils` |
+| `PageIndexClient(index={"backend": {"api_base": ...}})` | the same (`api_base` and `base_url` are both accepted) |
+| flat keywords `PageIndexClient(model=, index_model=, chat_model=, storage_path=, index_backend=, chat_backend=)`, `index="model-name"` | dicts only: `GlosaClient(index={"model", "storage_path", "backend"}, chat={"model", "backend"})` |
+| backend keys `extra_headers`, `api_version` (LiteLLM) | `headers`; put `api-version` in the `base_url` query (see the [Azure example](configuration.md#azure-openai)) |
+| model names with a LiteLLM provider prefix (`"openai/gpt-4.1"`) | drop the prefix: names are sent verbatim to your OpenAI-compatible server |
+| `submit_document(...)["doc_id"]`, ids `pi-...` | the same, ids `gl-...` |
+| `get_document(id)["pageNum"]`, `["createdAt"]`, `["status"]` | `["page_count"]`, `["created_at"]` (always complete) plus `mode` and `toc_source` |
+| `list_documents(limit=...)["documents"]` | the same, with `get_document`'s fields (no `pageNum`, `createdAt`, `status`, `folderId`, `path`) |
+| `submit_document(..., wait=True)`, `wait_document(id)` | not needed: `submit_document` returns when the document is indexed |
+| `client.chat_completions(..., enable_citations=True)` | `client.chat(..., protocol="chat_completions", citations=True)` |
+| `get_tree(id, ...)["result"]` (text included by default) | `get_tree(id, ...)` returns the list, text only with `include_text=True` |
+| `get_outline(id)["result"]["outline"]`, `outline_structure="flat"` | `get_outline(id)`, `flat=True` |
+| `delete_document(id)` returns `{"message": ...}` | returns `True` |
+| `get_citations(...)`: `c["document"]` | `c["doc"]` |
+| `resolve_citations(...)` anchors `pageindex-citation-NN` | `glosa-citation-NN` |
+| `as_openai_tools()` returns OpenAI Agents SDK `FunctionTool`s | plain Chat Completions tool dicts, run with `call_tool(name, args)` |
+| `openai_agent_config`, `as_anthropic_tools`, `anthropic_runner_config`, `as_claude_mcp`, `claude_agent_config`, `as_openai_tools(hosted=)` | not available: use `agent_tools()` (typed functions for any framework) or `as_openai_tools()` + `call_tool()` |
+| `page_index`, `page_index_main`, `page_index_flash`, `optimize_tree` | `submit_document(path, mode=...)`, then `get_tree(doc_id)` |
+| `md_to_tree(...)` (async) | synchronous |
+| `md_to_tree`: parent nodes get `prefix_summary`, leaves `summary` | every node gets `summary` |
+| `md_to_tree(if_add_node_id="no")` still returned ids `"0001"`, ... | no `node_id` keys; `"yes"` gives the same preorder ids `"0000"`, ... |
+| `md_to_tree(if_add_doc_description="yes")` was ignored without summaries | always writes `doc_description` (one model call) |
+| `PageIndexAPIError` | `GlosaError` and its subclasses |
+| folders, collections, cloud APIs, `protocol="responses"`/`"messages"`, box citations | not available |
+
+## Outlines and page text
+
+The flash engine is a port of pageindex's layout engine. On the test corpus
+its page texts match pageindex's flash mode run with PDFium only byte for
+byte, and so do its outlines, with one deliberate exception. For a PDF with
+bookmarks, glosa matches each detected heading against every bookmark that
+starts on its page or the page before. pageindex compares it with the last
+bookmark only, so where several sections start on one page (as in most
+papers), or a bookmark targets the page before its numbered heading, it
+files headings under the wrong bookmark as duplicates. "Attention Is All You
+Need", for example, gets 38 outline nodes from pageindex and its actual 24
+from glosa.
+
+glosa does not use PyPDF2, so pageindex's PyPDF2 text-repair layer is gone.
+Run with and without it, pageindex gives the same tree for 18 of 22 cases
+(11 test PDFs, with and without embedded TOCs). Of the other 4, two keep the
+top of A4 pages that stock pageindex clips, and two (deepseek-r1) differ
+because of math glyphs that PDFium alone drops. Page text is identical on
+525 of 626 pages; most of the remaining differences are math symbols.
+
+## Memory
+
+Memory on the same machine (Windows 11, Python 3.13): a pageindex client
+idled at about 256 MB, and its flash parse of deepseek-r1.pdf peaked at 128 MB
+with one worker, or about 1.35 GB across its default 16 worker processes.
+glosa's client with library reads peaks at 21.8 MB, its flash parse at 64.6 MB
+(always in-process), and a full submit, model calls included, at 67.8 MB
+(see [Memory](memory.md)).

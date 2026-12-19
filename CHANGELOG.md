@@ -50,6 +50,14 @@ pageindex 0.8.13's local mode for OpenAI-compatible LLM servers. Earlier
   PDFium's page cache stays small (a 1000-page text pass: 156 MB to 57 MB).
   Request bodies are released as soon as each request ends, instead of
   waiting for a garbage collection.
+- Flash outlines of PDFs with bookmarks match each detected heading against
+  every bookmark that starts on its page or the page before, and accept a
+  section number in front of a bookmark's title on the page before.
+  pageindex compared it with the last bookmark only, so where several
+  sections start on one page (as in most papers), or a bookmark targets the
+  page before its numbered heading, it filed headings under the wrong
+  bookmark as duplicates. "Attention Is All You Need" had 38 outline nodes
+  and now has the paper's 24; the DeepSeek-V3 report goes from 88 to 63.
 - Return values are plain and snake_case, without cloud envelopes. Document ids
   are `gl-<32 hex>`. `delete_document` returns `True`. `get_tree` returns the
   node list and includes text only on request.

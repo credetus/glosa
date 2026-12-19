@@ -6,6 +6,12 @@ tests/golden/README.md). For every corpus PDF that is present locally, both
 with and without embedded bookmarks, the structure, toc_source, doc_title,
 abstract/references flag, per-page view box and every page text (by sha256)
 must match exactly. A missing PDF skips its cases.
+
+The one exception is ``structure`` where a file in tests/golden/deviations/
+records glosa's deliberate difference (headings matched against every
+bookmark on their page; see tests/golden/README.md and
+scripts/record_deviations.py). That structure is expected instead, and it
+must still differ from the reference's.
 """
 
 from __future__ import annotations
@@ -20,6 +26,7 @@ import pytest
 from conftest import find_corpus_pdf
 
 GOLDEN = Path(__file__).resolve().parent / "golden"
+DEVIATIONS = GOLDEN / "deviations"
 FLAGS = ("toc", "notoc")
 
 
@@ -97,4 +104,13 @@ def test_flash_matches_golden(name: str, flag: str) -> None:
     assert result["doc_title"] == golden["doc_title"]
     assert result["toc_source"] == golden["toc_source"]
     assert result["has_abstract_or_references_section"] == golden["has_abstract_or_references_section"]
-    assert result["structure"] == golden["structure"]
+    expected = golden["structure"]
+    deviation_path = DEVIATIONS / f"{Path(name).stem}.{flag}.json"
+    if deviation_path.is_file():
+        deviation = json.loads(deviation_path.read_text(encoding="utf-8"))
+        assert deviation["pdf_sha256"] == golden["pdf_sha256"]
+        assert deviation["structure"] != golden["structure"], (
+            "the deviation no longer differs from the reference: run scripts/record_deviations.py"
+        )
+        expected = deviation["structure"]
+    assert result["structure"] == expected

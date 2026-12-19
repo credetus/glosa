@@ -37,6 +37,7 @@ def _load_script(name: str) -> ModuleType:
 
 fc = _load_script("fetch_corpus")
 mg = _load_script("make_golden")
+rd = _load_script("record_deviations")
 
 PDF_BYTES = b"%PDF-1.4\n% tiny test body\n%%EOF\n"
 
@@ -713,3 +714,49 @@ def test_pdfium_bbox_inherits_page_boxes(tmp_path, pages_extra, page_extra, expe
             page.close()
     finally:
         pdf.close()
+
+
+# --------------------------------------------------------------------------- record_deviations
+
+
+def test_record_deviations_writes_removes_and_refuses(tmp_path):
+    leaf = {"title": "A", "node_id": "0000", "start_index": 1, "end_index": 1}
+    golden = {
+        "toc_source": "bookmarks",
+        "doc_title": "T",
+        "has_abstract_or_references_section": False,
+        "page_text_sha256": [rd._sha("page one")],
+        "structure": [leaf],
+    }
+    mg.dump_json(tmp_path / "x.toc.json", golden)
+    doc = {"name": "x.pdf", "sha256": "0" * 64}
+
+    def extract(structure, **override):
+        result = {
+            "toc_source": "bookmarks",
+            "doc_title": "T",
+            "has_abstract_or_references_section": False,
+            "page_texts": ["page one"],
+            "structure": structure,
+        }
+        return lambda path: {**result, **override}
+
+    other = [dict(leaf, title="B")]
+    target = tmp_path / "deviations" / "x.toc.json"
+    assert rd.record_one(doc, Path("x.pdf"), tmp_path, extract(other)) == "deviation recorded"
+    saved = json.loads(target.read_text(encoding="utf-8"))
+    assert list(saved) == ["name", "pdf_sha256", "use_embedded_toc", "reason", "structure"]
+    assert saved["structure"] == other and saved["reason"] == rd.REASON
+    # a document that matches the reference again loses its deviation
+    assert rd.record_one(doc, Path("x.pdf"), tmp_path, extract([leaf])) == (
+        "matches the reference: deviation removed"
+    )
+    assert not target.exists()
+    # anything but the structure differing is a parity break, never recorded
+    for override in ({"doc_title": "U"}, {"page_texts": ["page 1"]}, {"toc_source": "hybrid"}):
+        with pytest.raises(SystemExit, match="not a deliberate deviation"):
+            rd.record_one(doc, Path("x.pdf"), tmp_path, extract(other, **override))
+        assert not target.exists()
+    # a document without bookmarks is never touched
+    mg.dump_json(tmp_path / "x.toc.json", dict(golden, toc_source="detected"))
+    assert rd.record_one(doc, Path("x.pdf"), tmp_path, extract(other)) == "no bookmarks: nothing to record"

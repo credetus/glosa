@@ -1,0 +1,428 @@
+{
+ "name": "deepseek-v3.pdf",
+ "pdf_sha256": "812a3fd645c80725354de9d831a6785503007a60681461407f64e97305fa9330",
+ "use_embedded_toc": true,
+ "reason": "glosa matches a detected heading against every bookmark that starts on its page or the page before, where a section number in front of the title also counts; pageindex 0.8.13 compares it with the last bookmark only, so it files headings under the wrong bookmark as duplicates",
+ "structure": [
+  {
+   "title": "Abstract",
+   "node_id": "0000",
+   "start_index": 1,
+   "end_index": 4
+  },
+  {
+   "title": "Introduction",
+   "node_id": "0001",
+   "start_index": 4,
+   "end_index": 6,
+   "nodes": [
+    {
+     "title": "Architecture: Innovative Load Balancing Strategy and Training Objective",
+     "node_id": "0002",
+     "start_index": 5,
+     "end_index": 5
+    },
+    {
+     "title": "Pre-Training: Towards Ultimate Training Efficiency",
+     "node_id": "0003",
+     "start_index": 5,
+     "end_index": 5
+    },
+    {
+     "title": "Post-Training: Knowledge Distillation from DeepSeek-R1",
+     "node_id": "0004",
+     "start_index": 5,
+     "end_index": 6
+    }
+   ]
+  },
+  {
+   "title": "Architecture",
+   "node_id": "0005",
+   "start_index": 6,
+   "end_index": 11,
+   "nodes": [
+    {
+     "title": "Basic Architecture",
+     "node_id": "0006",
+     "start_index": 6,
+     "end_index": 10,
+     "nodes": [
+      {
+       "title": "Summary of Core Evaluation Results",
+       "node_id": "0007",
+       "start_index": 6,
+       "end_index": 7
+      },
+      {
+       "title": "Multi-Head Latent Attention",
+       "node_id": "0008",
+       "start_index": 7,
+       "end_index": 8
+      },
+      {
+       "title": "DeepSeekMoE with Auxiliary-Loss-Free Load Balancing",
+       "node_id": "0009",
+       "start_index": 8,
+       "end_index": 10,
+       "nodes": [
+        {
+         "title": "Complementary Sequence-Wise Auxiliary Loss.",
+         "node_id": "0010",
+         "start_index": 9,
+         "end_index": 10
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Multi-Token Prediction",
+     "node_id": "0011",
+     "start_index": 10,
+     "end_index": 11
+    }
+   ]
+  },
+  {
+   "title": "Infrastructures",
+   "node_id": "0012",
+   "start_index": 11,
+   "end_index": 21,
+   "nodes": [
+    {
+     "title": "Compute Clusters",
+     "node_id": "0013",
+     "start_index": 11,
+     "end_index": 11
+    },
+    {
+     "title": "Training Framework",
+     "node_id": "0014",
+     "start_index": 11,
+     "end_index": 14,
+     "nodes": [
+      {
+       "title": "DualPipe and Computation-Communication Overlap",
+       "node_id": "0015",
+       "start_index": 12,
+       "end_index": 13
+      },
+      {
+       "title": "Efficient Implementation of Cross-Node All-to-All Communication",
+       "node_id": "0016",
+       "start_index": 13,
+       "end_index": 14
+      },
+      {
+       "title": "Extremely Memory Saving with Minimal Overhead",
+       "node_id": "0017",
+       "start_index": 14,
+       "end_index": 14
+      }
+     ]
+    },
+    {
+     "title": "FP8 Training",
+     "node_id": "0018",
+     "start_index": 14,
+     "end_index": 18,
+     "nodes": [
+      {
+       "title": "Mixed Precision Framework",
+       "node_id": "0019",
+       "start_index": 15,
+       "end_index": 16
+      },
+      {
+       "title": "Improved Precision from Quantization and Multiplication",
+       "node_id": "0020",
+       "start_index": 16,
+       "end_index": 18
+      },
+      {
+       "title": "Low-Precision Storage and Communication",
+       "node_id": "0021",
+       "start_index": 18,
+       "end_index": 18
+      }
+     ]
+    },
+    {
+     "title": "Inference and Deployment",
+     "node_id": "0022",
+     "start_index": 18,
+     "end_index": 20,
+     "nodes": [
+      {
+       "title": "Prefilling",
+       "node_id": "0023",
+       "start_index": 18,
+       "end_index": 19
+      },
+      {
+       "title": "Decoding",
+       "node_id": "0024",
+       "start_index": 19,
+       "end_index": 20
+      }
+     ]
+    },
+    {
+     "title": "Suggestions on Hardware Design",
+     "node_id": "0025",
+     "start_index": 20,
+     "end_index": 21,
+     "nodes": [
+      {
+       "title": "Communication Hardware",
+       "node_id": "0026",
+       "start_index": 20,
+       "end_index": 20
+      },
+      {
+       "title": "Compute Hardware",
+       "node_id": "0027",
+       "start_index": 20,
+       "end_index": 21,
+       "nodes": [
+        {
+         "title": "Higher FP8 GEMM Accumulation Precision in Tensor Cores.",
+         "node_id": "0028",
+         "start_index": 20,
+         "end_index": 21
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Pre-Training",
+   "node_id": "0029",
+   "start_index": 21,
+   "end_index": 28,
+   "nodes": [
+    {
+     "title": "Data Construction",
+     "node_id": "0030",
+     "start_index": 21,
+     "end_index": 22,
+     "nodes": [
+      {
+       "title": "Support for Tile- and Block-Wise Quantization.",
+       "node_id": "0031",
+       "start_index": 21,
+       "end_index": 22
+      }
+     ]
+    },
+    {
+     "title": "Hyper-Parameters",
+     "node_id": "0032",
+     "start_index": 22,
+     "end_index": 23
+    },
+    {
+     "title": "Long Context Extension",
+     "node_id": "0033",
+     "start_index": 23,
+     "end_index": 23
+    },
+    {
+     "title": "Evaluations",
+     "node_id": "0034",
+     "start_index": 23,
+     "end_index": 26,
+     "nodes": [
+      {
+       "title": "Evaluation Benchmarks",
+       "node_id": "0035",
+       "start_index": 24,
+       "end_index": 24
+      },
+      {
+       "title": "Evaluation Results",
+       "node_id": "0036",
+       "start_index": 24,
+       "end_index": 26
+      }
+     ]
+    },
+    {
+     "title": "Discussion",
+     "node_id": "0037",
+     "start_index": 26,
+     "end_index": 28,
+     "nodes": [
+      {
+       "title": "Ablation Studies for Multi-Token Prediction",
+       "node_id": "0038",
+       "start_index": 26,
+       "end_index": 26
+      },
+      {
+       "title": "Ablation Studies for the Auxiliary-Loss-Free Balancing Strategy",
+       "node_id": "0039",
+       "start_index": 26,
+       "end_index": 27
+      },
+      {
+       "title": "Batch-Wise Load Balance VS. Sequence-Wise Load Balance",
+       "node_id": "0040",
+       "start_index": 27,
+       "end_index": 28
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Post-Training",
+   "node_id": "0041",
+   "start_index": 28,
+   "end_index": 35,
+   "nodes": [
+    {
+     "title": "Supervised Fine-Tuning",
+     "node_id": "0042",
+     "start_index": 28,
+     "end_index": 29
+    },
+    {
+     "title": "Reinforcement Learning",
+     "node_id": "0043",
+     "start_index": 29,
+     "end_index": 30,
+     "nodes": [
+      {
+       "title": "Reward Model",
+       "node_id": "0044",
+       "start_index": 29,
+       "end_index": 29
+      },
+      {
+       "title": "Group Relative Policy Optimization",
+       "node_id": "0045",
+       "start_index": 29,
+       "end_index": 30
+      }
+     ]
+    },
+    {
+     "title": "Evaluations",
+     "node_id": "0046",
+     "start_index": 30,
+     "end_index": 33,
+     "nodes": [
+      {
+       "title": "Evaluation Settings",
+       "node_id": "0047",
+       "start_index": 30,
+       "end_index": 31
+      },
+      {
+       "title": "Standard Evaluation",
+       "node_id": "0048",
+       "start_index": 31,
+       "end_index": 33
+      },
+      {
+       "title": "Open-Ended Evaluation",
+       "node_id": "0049",
+       "start_index": 33,
+       "end_index": 33
+      },
+      {
+       "title": "DeepSeek-V3 as a Generative Reward Model",
+       "node_id": "0050",
+       "start_index": 33,
+       "end_index": 33
+      }
+     ]
+    },
+    {
+     "title": "Discussion",
+     "node_id": "0051",
+     "start_index": 33,
+     "end_index": 35,
+     "nodes": [
+      {
+       "title": "Distillation from DeepSeek-R1",
+       "node_id": "0052",
+       "start_index": 34,
+       "end_index": 34
+      },
+      {
+       "title": "Self-Rewarding",
+       "node_id": "0053",
+       "start_index": 34,
+       "end_index": 35
+      },
+      {
+       "title": "Multi-Token Prediction Evaluation",
+       "node_id": "0054",
+       "start_index": 35,
+       "end_index": 35
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Conclusion, Limitations, and Future Directions",
+   "node_id": "0055",
+   "start_index": 35,
+   "end_index": 45,
+   "nodes": [
+    {
+     "title": "References",
+     "node_id": "0056",
+     "start_index": 36,
+     "end_index": 45
+    }
+   ]
+  },
+  {
+   "title": "Contributions and Acknowledgments",
+   "node_id": "0057",
+   "start_index": 45,
+   "end_index": 47,
+   "nodes": [
+    {
+     "title": "Appendix ",
+     "node_id": "0058",
+     "start_index": 45,
+     "end_index": 47
+    }
+   ]
+  },
+  {
+   "title": "Ablation Studies for Low-Precision Training",
+   "node_id": "0059",
+   "start_index": 47,
+   "end_index": 48,
+   "nodes": [
+    {
+     "title": "FP8 v.s. BF16 Training",
+     "node_id": "0060",
+     "start_index": 47,
+     "end_index": 47
+    },
+    {
+     "title": "Discussion About Block-Wise Quantization",
+     "node_id": "0061",
+     "start_index": 47,
+     "end_index": 48
+    }
+   ]
+  },
+  {
+   "title": "Expert Specialization Patterns of the 16B Aux-Loss-Based and Aux-Loss-Free Models",
+   "node_id": "0062",
+   "start_index": 48,
+   "end_index": 53
+  }
+ ]
+}

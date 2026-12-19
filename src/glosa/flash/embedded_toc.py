@@ -30,6 +30,16 @@ spans dropped, punctuation stripped, and roman-numeral tokens converted
 to digits, so "II. The General Assembly" and "2. The General Assembly"
 compare equal. Displayed titles are never rewritten by normalization.
 
+A detected heading is matched against every bookmark that starts on its
+page or the page before, not only the last one (see ``_matching_anchor``),
+and on the page before, a section number in front of the bookmark's title
+still counts as the same heading. pageindex compared it with the last
+bookmark only, and across pages required the exact title, so where several
+sections start on one page, as in most papers, or a bookmark targets the
+page before its numbered heading, the heading was filed under the wrong
+bookmark as a duplicate. The outlines differ from pageindex's on purpose
+there (tests/golden/README.md, "Deliberate deviations").
+
 Section boundary semantics: a bookmark target carries no reliable
 on-page position, so a section runs onto the page where the next entry
 starts (the boundary page is shared; slack, never truncation). Parent
@@ -53,6 +63,11 @@ IGNORE, SKELETON, FULL = 1, 2, 3
 # Same-page titles at or above this similarity refer to the same section.
 _REPAIR_SIMILARITY = 0.7
 
+# A detected heading is compared with at most this many of the bookmarks that
+# start on its page (the nearest ones), so a page carrying thousands of
+# bookmarks costs linear time.
+_SAME_PAGE_SCAN = 64
+
 # Backfill noise filters: a normalized title recurring this often across the
 # detected tree is a running label, not a section; a title longer than this
 # is a paragraph lead picked up as a heading.
@@ -67,6 +82,9 @@ _TOKEN = re.compile(r"[^\W_]+", re.UNICODE)
 _ROMAN = re.compile(r"m{0,3}(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})")
 _ROMAN_VALUES = {"i": 1, "v": 5, "x": 10, "l": 50, "c": 100, "d": 500, "m": 1000}
 _DIGIT_RUN = re.compile(r"[0-9]+")
+# A section number as it reads after _normalize_title: "5.4." -> "54",
+# "B." -> "b", "A.1" -> "a1", "III." -> "3".
+_SECTION_NUMBER = re.compile(r"[a-z]?[0-9]*")
 _ROMAN_EXCLUDED = frozenset({"di", "div", "li", "liv", "mi", "mix", "xi"})
 
 # Words that number a CONTENT unit: a majority template built on one of
@@ -283,14 +301,23 @@ def bookmarks_to_structure(entries: list[dict], n_pages: int) -> list[dict]:
     return _finalize(_build_bookmark_nodes(entries), n_pages)
 
 
+def _numbered(node_norm: str, chapter_norm: str) -> bool:
+    """``node_norm`` is ``chapter_norm`` behind a section number ("5.4. Discussion", "B. Details")."""
+    prefix = node_norm[: len(node_norm) - len(chapter_norm)]
+    return (bool(prefix) and node_norm.endswith(chapter_norm)
+            and _SECTION_NUMBER.fullmatch(prefix) is not None)
+
+
 def _same_heading(node: dict, chapter: dict) -> bool:
     node_norm = _normalize_title(node["title"])
     chapter_norm = _normalize_title(chapter["title"])
     if not node_norm or not chapter_norm:
         return False
-    # A bookmark can target the page before its printed title
+    # A bookmark can target the page before its printed title. pageindex
+    # required the same title there; a section number in front of it counts
+    # too, as on the same page (glosa's deliberate deviation).
     if node["start_index"] == chapter["start_index"] + 1:
-        return node_norm == chapter_norm
+        return node_norm == chapter_norm or _numbered(node_norm, chapter_norm)
     if node["start_index"] != chapter["start_index"]:
         return False
     return (node_norm == chapter_norm or node_norm.endswith(chapter_norm)
@@ -409,6 +436,40 @@ def _start_index(node: dict) -> int:
     return node["start_index"]
 
 
+def _matching_anchor(
+    node: dict, anchors: list[dict], idx: int, hint: Optional[int] = None,
+) -> int:
+    """Index of the anchor ``node`` belongs to, among those starting on its page or the one before.
+
+    ``idx`` is the last anchor starting on or before the node's page, which
+    is the only one pageindex looked at. Anchors are in page order, so the
+    ones starting on the node's page or the page before (a bookmark can
+    target the page before its printed heading) run contiguously up to
+    ``idx``; the nearest ``_SAME_PAGE_SCAN`` of them that are
+    ``_same_heading`` as the node are candidates, and the most similar title
+    wins (the later anchor on a tie). With no candidate, ``hint`` (the anchor
+    the node's detected parent merged into) is kept when it starts on the
+    node's own page, else ``idx`` as before.
+    """
+    first_page = node["start_index"] - 1
+    node_norm = _normalize_title(node["title"])
+    best, best_ratio = None, -1.0
+    stop = max(-1, idx - _SAME_PAGE_SCAN)
+    pos = idx
+    while pos > stop and anchors[pos]["start_index"] >= first_page:
+        anchor = anchors[pos]
+        if _same_heading(node, anchor):
+            ratio = difflib.SequenceMatcher(None, node_norm, _normalize_title(anchor["title"])).ratio()
+            if ratio > best_ratio:
+                best, best_ratio = pos, ratio
+        pos -= 1
+    if best is not None:
+        return best
+    if hint is not None and anchors[hint]["start_index"] == node["start_index"]:
+        return hint
+    return idx
+
+
 def merge_bookmark_skeleton(
     structure: list[dict], entries: list[dict], n_pages: int,
     page_texts: Optional[list[str]] = None,
@@ -416,13 +477,18 @@ def merge_bookmark_skeleton(
     """Re-hang the detected tree under the bookmark chapter frame (SKELETON tier).
 
     Top-level entries partition the document by start page. Each detected
-    node whose subtree fits inside one chapter range moves under that
-    chapter whole; a node whose subtree spans chapter boundaries (the
-    detected hierarchy disagrees with the bookmark frame) is dissolved --
-    its heading stays behind as a leaf and its children are placed
-    individually. A node that duplicates its chapter heading (same start
-    page, normalized-equal or numbering-prefixed title; or the next page,
-    normalized-equal title) dissolves into it without leaving a leaf.
+    node is anchored to the chapter it repeats among those starting on its
+    page or the page before, else the last chapter starting on or before it
+    (``_matching_anchor``). A node whose subtree fits inside its chapter's
+    range moves under that chapter whole; a node whose subtree spans
+    chapter boundaries (the detected hierarchy disagrees with the bookmark
+    frame) is dissolved -- its heading stays behind as a leaf and its
+    children are placed individually. A node that duplicates its chapter
+    heading (same start page, normalized-equal or numbering-prefixed title;
+    or the next page, normalized-equal title or the same behind a section
+    number) dissolves into it without
+    leaving a leaf, and its children that repeat no chapter of their own
+    stay with that chapter while they start on its page.
     Nodes wholly before the first chapter stay at the root. All end_index
     values are recomputed for the merged tree, so detected ends derived
     from the heading-at-page-top signal may gain one page of slack.
@@ -458,10 +524,11 @@ def merge_bookmark_skeleton(
 
     front: list[dict] = []
     # Depth-first placement by an explicit stack: a dissolved node's children
-    # are placed, in order, before its next sibling.
-    pending = list(reversed(structure))
+    # are placed, in order, before its next sibling. Each entry carries the
+    # chapter its detected parent dissolved into, if any (``_matching_anchor``).
+    pending: list[tuple[dict, Optional[int]]] = [(node, None) for node in reversed(structure)]
     while pending:
-        node = pending.pop()
+        node, hint = pending.pop()
         children = node.get("nodes") or []
         idx = chapter_index(node["start_index"])
         if idx is None:
@@ -469,8 +536,9 @@ def merge_bookmark_skeleton(
                 front.append(node)
             else:
                 front.append(dict(node, nodes=[]))
-                pending.extend(reversed(children))
+                pending.extend((child, None) for child in reversed(children))
             continue
+        idx = _matching_anchor(node, chapter_nodes, idx, hint)
         target = chapter_nodes[idx]
         if _subtree_max_start(node) < range_end[idx]:
             if _same_heading(node, target):
@@ -478,9 +546,11 @@ def merge_bookmark_skeleton(
             else:
                 target["nodes"].append(node)
             continue
-        if not _same_heading(node, target):
+        if _same_heading(node, target):
+            pending.extend((child, idx) for child in reversed(children))
+        else:
             target["nodes"].append(dict(node, nodes=[]))
-        pending.extend(reversed(children))
+            pending.extend((child, None) for child in reversed(children))
 
     if page_texts:
         page_norms = [_normalize_title(text or "") for text in page_texts]
@@ -536,11 +606,15 @@ def merge_bookmark_tree(
 
     The bookmark tree is the frame. Each flat bookmark node owns the page
     range up to the next entry's start, and every detected node is
-    anchored to the deepest bookmark section active at its start page. A
-    detected subtree that fits inside its anchor's range moves under it
-    whole; one that spans ranges is dissolved, leaving a leaf, with its
-    children placed individually. A node that duplicates its anchor
-    heading dissolves into it. Two noise filters prune the whole detected
+    anchored to the bookmark it repeats among those starting on its page
+    or the page before, else to the deepest bookmark section active at its
+    start page
+    (``_matching_anchor``). A detected subtree that fits inside its
+    anchor's range moves under it whole; one that spans ranges is
+    dissolved, leaving a leaf, with its children placed individually. A
+    node that duplicates its anchor heading dissolves into it, and its
+    children that repeat no bookmark of their own stay with that anchor
+    while they start on its page. Two noise filters prune the whole detected
     tree before placement: titles recurring across it (running labels,
     not sections) and overlong titles (paragraph leads picked up as
     headings) are spliced out, their children promoted into their place.
@@ -598,10 +672,13 @@ def merge_bookmark_tree(
 
     front: list[dict] = []
     # Depth-first placement by an explicit stack: a dissolved node's children
-    # are placed, in order, before its next sibling.
-    pending = list(reversed(prune(structure)))
+    # are placed, in order, before its next sibling. Each entry carries the
+    # bookmark its detected parent dissolved into, if any (``_matching_anchor``).
+    pending: list[tuple[dict, Optional[int]]] = [
+        (node, None) for node in reversed(prune(structure))
+    ]
     while pending:
-        node = pending.pop()
+        node, hint = pending.pop()
         children = node.get("nodes") or []
         idx = anchor_index(node["start_index"])
         if idx is None:
@@ -609,8 +686,9 @@ def merge_bookmark_tree(
                 front.append(node)
             else:
                 front.append(dict(node, nodes=[]))
-                pending.extend(reversed(children))
+                pending.extend((child, None) for child in reversed(children))
             continue
+        idx = _matching_anchor(node, flat, idx, hint)
         target = flat[idx]
         if _subtree_max_start(node) < range_end[idx]:
             if _same_heading(node, target):
@@ -619,9 +697,11 @@ def merge_bookmark_tree(
             else:
                 insert_by_page(target["nodes"], node)
             continue
-        if not _same_heading(node, target):
+        if _same_heading(node, target):
+            pending.extend((child, idx) for child in reversed(children))
+        else:
             insert_by_page(target["nodes"], dict(node, nodes=[]))
-        pending.extend(reversed(children))
+            pending.extend((child, None) for child in reversed(children))
     return _finalize(front + roots, n_pages)
 
 

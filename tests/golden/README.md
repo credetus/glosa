@@ -14,6 +14,7 @@ same PDFium build.
 | `<stem>.toc.json`, `<stem>.notoc.json` | **PATCHED** goldens (`use_embedded_toc=True` / `False`). This is glosa's parity target. |
 | `stock/<stem>.toc.json`, `stock/<stem>.notoc.json` | **STOCK** reference (no patches), used to measure what dropping PyPDF2 costs. |
 | `stock/summary.json` | PATCHED vs STOCK comparison, per document and flag. |
+| `deviations/<stem>.toc.json` | glosa's own structure where it deliberately differs from the PATCHED golden (see "Deliberate deviations"). Written by `scripts/record_deviations.py`. |
 | `.cache/golden_debug/` (gitignored, local) | Full page texts, per-page span dumps, view-box audit, diagnostics (see "Debug dumps"). |
 
 No page text is stored here, because the corpus documents are copyrighted.
@@ -220,6 +221,60 @@ identical to PATCHED, because PATCHED includes that entry.
   those runs the reference really used its 16-process spawn pool: no page was
   parsed in the parent. Below 64 pages the default path on Windows is
   sequential anyway. PATCHED can only run with `workers=1`.
+
+## Deliberate deviations (`deviations/`)
+
+glosa's flash outlines differ from the reference on purpose in one place:
+how detected headings are matched to bookmarks. The reference anchors each
+detected heading to the **last** bookmark that starts on or before its page,
+and checks for a duplicate against that bookmark only. That fails in two
+common cases, and the heading is filed under the wrong bookmark as a
+duplicate:
+
+- **Several sections start on one page**, as in most papers. In "Attention
+  Is All You Need", "1 Introduction" ends up under "Model Architecture" and
+  "5 Training" under "Regularization".
+- **A bookmark targets the page before its numbered heading.** On the next
+  page the reference accepts only the exact title, so in the DeepSeek-V3
+  report "5.4. Discussion" ends up under "Self-Rewarding".
+
+glosa compares the heading with every bookmark that starts on its page or
+the page before and picks the one it repeats
+(`glosa.flash.embedded_toc._matching_anchor`). On the page before, the
+bookmark's title behind a section number ("5.4.", "B.") also counts as the
+same heading (`_numbered`). When nothing matches, the reference's choice
+stands.
+
+The reference goldens above stay exactly what pageindex returns. For each
+bookmarked document whose structure differs,
+`deviations/<stem>.toc.json` holds glosa's expected structure as
+`{name, pdf_sha256, use_embedded_toc, reason, structure}`. Only the
+structure deviates. `test_flash_golden.py` still requires the page texts,
+view boxes, `doc_title`, `toc_source` and abstract flag to equal the
+reference, and requires each deviation to really differ from it.
+`test_golden_data.py` checks that deviations exist only for `toc` goldens
+whose `toc_source` is `bookmarks` or `hybrid`.
+
+| PDF | Reference nodes | glosa nodes |
+|---|---|---|
+| attention.pdf | 38 | 24 |
+| etsi303645.pdf | 54 | 43 |
+| fontspec.pdf | 138 | 106 |
+| gpt4.pdf | 67 | 54 |
+| deepseek-r1.pdf | 98 | 70 |
+| deepseek-v3.pdf | 88 | 63 |
+
+The two deepseek deviations are checked only where those `local` PDFs are
+available (see `GLOSA_CORPUS_DIRS` below).
+
+```
+uv run python scripts/record_deviations.py                        # every corpus PDF present
+uv run python scripts/record_deviations.py --only deepseek-r1.pdf  # one PDF (repeatable)
+```
+
+`record_deviations.py` runs glosa, not the reference. It writes a
+deviation only when everything but the structure still equals the
+reference golden, and it removes a deviation whose document matches again.
 
 ## Regenerating
 

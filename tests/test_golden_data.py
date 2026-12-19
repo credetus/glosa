@@ -4,7 +4,8 @@ These validate the data itself: schema, tree invariants, that no page text is
 stored, that the summary matches the files, and (when the corpus PDFs are
 present locally) that the PDFs match their pins and that glosa's own pypdfium2
 reproduces the patched view boxes. One optional test re-runs the reference
-interpreter on a small PDF and requires a byte-identical golden.
+interpreter on a small PDF and requires a byte-identical golden. The
+deliberate deviations (tests/golden/deviations/) are checked the same way.
 """
 
 from __future__ import annotations
@@ -49,6 +50,8 @@ GOLDEN_KEYS = [
     "page_text_len",
     "page_view_boxes",
 ]
+DEVIATIONS = GOLDEN / "deviations"
+DEVIATION_KEYS = ["name", "pdf_sha256", "use_embedded_toc", "reason", "structure"]
 
 
 def _load_script(name: str) -> ModuleType:
@@ -62,6 +65,7 @@ def _load_script(name: str) -> ModuleType:
 
 
 mg = _load_script("make_golden")
+rd = _load_script("record_deviations")
 
 
 def _read(path: Path) -> Any:
@@ -172,9 +176,12 @@ def test_golden_schema(name, flag, config):
 @pytest.mark.parametrize("name", NAMES)
 def test_structure_invariants(name, flag, config):
     g = _golden(name, flag, config)
-    n = g["page_count"]
+    _check_structure(g["structure"], g["page_count"])
+
+
+def _check_structure(structure: list[dict[str, Any]], n: int) -> None:
     ids = []
-    for node, parent, depth in _walk(g["structure"]):
+    for node, parent, depth in _walk(structure):
         assert set(node) <= {"title", "node_id", "start_index", "end_index", "nodes"}
         assert isinstance(node["title"], str) and 0 < len(node["title"]) <= 300
         s, e = node["start_index"], node["end_index"]
@@ -201,8 +208,25 @@ def test_without_bookmarks_toc_equals_notoc(name):
             assert toc["structure"] == notoc["structure"]
 
 
+def test_deviations_are_bookmark_structures_only():
+    """A deviation replaces only the structure of a bookmarked document's ``toc`` golden."""
+    paths = sorted(DEVIATIONS.glob("*.json"))
+    assert paths, "tests/golden/deviations/ is empty"
+    for path in paths:
+        deviation = _read(path)
+        assert list(deviation) == DEVIATION_KEYS, path.name
+        assert deviation["name"] in NAMES and path.name == f"{_stem(deviation['name'])}.toc.json"
+        golden = _golden(deviation["name"], "toc")
+        assert golden["toc_source"] in {"bookmarks", "hybrid"}, path.name
+        assert deviation["pdf_sha256"] == golden["pdf_sha256"]
+        assert deviation["use_embedded_toc"] is True
+        assert deviation["reason"] == rd.REASON
+        assert deviation["structure"] != golden["structure"], f"{path.name} no longer deviates"
+        _check_structure(deviation["structure"], golden["page_count"])
+
+
 def test_goldens_store_no_page_text():
-    for path in [*GOLDEN.glob("*.json"), *(GOLDEN / "stock").glob("*.json")]:
+    for path in [*GOLDEN.glob("*.json"), *(GOLDEN / "stock").glob("*.json"), *DEVIATIONS.glob("*.json")]:
         raw = path.read_text(encoding="utf-8")
         assert '"page_texts"' not in raw
 
@@ -243,13 +267,15 @@ def test_readme_documents_every_corpus_file_and_the_patch():
         "f32_shortest",
         "make_golden.py",
         "fetch_corpus.py",
+        "deviations/",
+        "record_deviations.py",
     ):
         assert needle in readme
 
 
 def test_golden_json_is_canonical():
     """Files are exactly what make_golden.dump_json writes (stable bytes for diffs)."""
-    for path in [*GOLDEN.glob("*.json"), *(GOLDEN / "stock").glob("*.json")]:
+    for path in [*GOLDEN.glob("*.json"), *(GOLDEN / "stock").glob("*.json"), *DEVIATIONS.glob("*.json")]:
         if path.name == "corpus.json":
             continue
         raw = path.read_bytes()

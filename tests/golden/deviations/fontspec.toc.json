@@ -1,0 +1,698 @@
+{
+ "name": "fontspec.pdf",
+ "pdf_sha256": "bee494a5a8a27a6fd96bb35aea887003bf81cf3dcae8142ade6e8efd1b5b5782",
+ "use_embedded_toc": true,
+ "reason": "glosa matches a detected heading against every bookmark that starts on its page or the page before, where a section number in front of the title also counts; pageindex 0.8.13 compares it with the last bookmark only, so it files headings under the wrong bookmark as duplicates",
+ "structure": [
+  {
+   "title": "I Getting started",
+   "node_id": "0000",
+   "start_index": 5,
+   "end_index": 8,
+   "nodes": [
+    {
+     "title": "1 History",
+     "node_id": "0001",
+     "start_index": 5,
+     "end_index": 5
+    },
+    {
+     "title": "2 Introduction",
+     "node_id": "0002",
+     "start_index": 5,
+     "end_index": 6,
+     "nodes": [
+      {
+       "title": "2.1 Acknowledgements",
+       "node_id": "0003",
+       "start_index": 5,
+       "end_index": 6,
+       "nodes": [
+        {
+         "title": "Part I",
+         "node_id": "0004",
+         "start_index": 5,
+         "end_index": 6
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "3 Package loading and options",
+     "node_id": "0005",
+     "start_index": 6,
+     "end_index": 7,
+     "nodes": [
+      {
+       "title": "3.1 Font encodings",
+       "node_id": "0006",
+       "start_index": 6,
+       "end_index": 6
+      },
+      {
+       "title": "3.2 Maths fonts adjustments",
+       "node_id": "0007",
+       "start_index": 6,
+       "end_index": 6
+      },
+      {
+       "title": "3.3 Configuration",
+       "node_id": "0008",
+       "start_index": 6,
+       "end_index": 7
+      },
+      {
+       "title": "3.4 Warnings",
+       "node_id": "0009",
+       "start_index": 7,
+       "end_index": 7
+      }
+     ]
+    },
+    {
+     "title": "4 Interaction with LaTeX2ε and other packages",
+     "node_id": "0010",
+     "start_index": 7,
+     "end_index": 8,
+     "nodes": [
+      {
+       "title": "4.1 Commands for old-style and lining numbers",
+       "node_id": "0011",
+       "start_index": 7,
+       "end_index": 7
+      },
+      {
+       "title": "4.2 Italic small caps",
+       "node_id": "0012",
+       "start_index": 7,
+       "end_index": 7
+      },
+      {
+       "title": "4.3 Emphasis and nested emphasis",
+       "node_id": "0013",
+       "start_index": 7,
+       "end_index": 7
+      },
+      {
+       "title": "4.4 Strong emphasis",
+       "node_id": "0014",
+       "start_index": 7,
+       "end_index": 8
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "II General font selection",
+   "node_id": "0015",
+   "start_index": 8,
+   "end_index": 20,
+   "nodes": [
+    {
+     "title": "1 Main commands",
+     "node_id": "0016",
+     "start_index": 8,
+     "end_index": 9
+    },
+    {
+     "title": "2 Font selection",
+     "node_id": "0017",
+     "start_index": 9,
+     "end_index": 13,
+     "nodes": [
+      {
+       "title": "2.1 By font name",
+       "node_id": "0018",
+       "start_index": 9,
+       "end_index": 10
+      },
+      {
+       "title": "2.2 By file name",
+       "node_id": "0019",
+       "start_index": 10,
+       "end_index": 11
+      },
+      {
+       "title": "2.3 By custom file name using a .fontspec file",
+       "node_id": "0020",
+       "start_index": 11,
+       "end_index": 12
+      },
+      {
+       "title": "2.4 Querying whether a font `exists'",
+       "node_id": "0021",
+       "start_index": 12,
+       "end_index": 13
+      }
+     ]
+    },
+    {
+     "title": "3 Commands to select font families",
+     "node_id": "0022",
+     "start_index": 13,
+     "end_index": 13
+    },
+    {
+     "title": "4 Commands to select single font faces",
+     "node_id": "0023",
+     "start_index": 13,
+     "end_index": 18,
+     "nodes": [
+      {
+       "title": "4.1 More control over font shape selection",
+       "node_id": "0024",
+       "start_index": 14,
+       "end_index": 16,
+       "nodes": [
+        {
+         "title": "4.1.1 Small caps shapes",
+         "node_id": "0025",
+         "start_index": 14,
+         "end_index": 15
+        },
+        {
+         "title": "4.1.2 Slanted font shapes",
+         "node_id": "0026",
+         "start_index": 15,
+         "end_index": 15
+        },
+        {
+         "title": "4.1.3 Swash font shapes",
+         "node_id": "0027",
+         "start_index": 15,
+         "end_index": 16
+        }
+       ]
+      },
+      {
+       "title": "4.2 Specifically choosing the nfss family",
+       "node_id": "0028",
+       "start_index": 16,
+       "end_index": 16
+      },
+      {
+       "title": "4.3 Choosing additional nfss font faces",
+       "node_id": "0029",
+       "start_index": 16,
+       "end_index": 18,
+       "nodes": [
+        {
+         "title": "4.3.1 An example for \\strong",
+         "node_id": "0030",
+         "start_index": 17,
+         "end_index": 18
+        }
+       ]
+      },
+      {
+       "title": "4.4 Math(s) fonts",
+       "node_id": "0031",
+       "start_index": 18,
+       "end_index": 18
+      }
+     ]
+    },
+    {
+     "title": "5 Miscellaneous font selecting details",
+     "node_id": "0032",
+     "start_index": 18,
+     "end_index": 20
+    }
+   ]
+  },
+  {
+   "title": "III Selecting font features",
+   "node_id": "0033",
+   "start_index": 20,
+   "end_index": 34,
+   "nodes": [
+    {
+     "title": "1 Default settings",
+     "node_id": "0034",
+     "start_index": 20,
+     "end_index": 21,
+     "nodes": [
+      {
+       "title": "Part III",
+       "node_id": "0035",
+       "start_index": 20,
+       "end_index": 21
+      }
+     ]
+    },
+    {
+     "title": "2 Working with the currently selected features",
+     "node_id": "0036",
+     "start_index": 21,
+     "end_index": 22,
+     "nodes": [
+      {
+       "title": "2.1 Priority of feature selection",
+       "node_id": "0037",
+       "start_index": 22,
+       "end_index": 22
+      }
+     ]
+    },
+    {
+     "title": "3 Different features for different font shapes",
+     "node_id": "0038",
+     "start_index": 22,
+     "end_index": 24
+    },
+    {
+     "title": "4 Selecting fonts from TrueType Collections (TTC files)",
+     "node_id": "0039",
+     "start_index": 24,
+     "end_index": 24
+    },
+    {
+     "title": "5 Different features for different font sizes",
+     "node_id": "0040",
+     "start_index": 24,
+     "end_index": 25
+    },
+    {
+     "title": "6 Font independent options",
+     "node_id": "0041",
+     "start_index": 25,
+     "end_index": 32,
+     "nodes": [
+      {
+       "title": "6.1 Colour",
+       "node_id": "0042",
+       "start_index": 26,
+       "end_index": 27
+      },
+      {
+       "title": "6.2 Scale",
+       "node_id": "0043",
+       "start_index": 27,
+       "end_index": 28,
+       "nodes": [
+        {
+         "title": "6.1.1 Color models",
+         "node_id": "0044",
+         "start_index": 27,
+         "end_index": 27
+        },
+        {
+         "title": "6.1.2 Spot colors",
+         "node_id": "0045",
+         "start_index": 27,
+         "end_index": 28
+        }
+       ]
+      },
+      {
+       "title": "6.3 Interword space",
+       "node_id": "0046",
+       "start_index": 28,
+       "end_index": 28
+      },
+      {
+       "title": "6.4 Post-punctuation space",
+       "node_id": "0047",
+       "start_index": 28,
+       "end_index": 28
+      },
+      {
+       "title": "6.5 The hyphenation character",
+       "node_id": "0048",
+       "start_index": 28,
+       "end_index": 30
+      },
+      {
+       "title": "6.6 Optical font sizes",
+       "node_id": "0049",
+       "start_index": 30,
+       "end_index": 30
+      },
+      {
+       "title": "6.7 Font transformations",
+       "node_id": "0050",
+       "start_index": 30,
+       "end_index": 31
+      },
+      {
+       "title": "6.8 Letter spacing",
+       "node_id": "0051",
+       "start_index": 31,
+       "end_index": 32
+      }
+     ]
+    },
+    {
+     "title": "7 Variable fonts",
+     "node_id": "0052",
+     "start_index": 32,
+     "end_index": 34,
+     "nodes": [
+      {
+       "title": "7.1 Optical font sizes",
+       "node_id": "0053",
+       "start_index": 32,
+       "end_index": 32
+      },
+      {
+       "title": "7.2 Weight",
+       "node_id": "0054",
+       "start_index": 32,
+       "end_index": 33
+      },
+      {
+       "title": "7.3 Width",
+       "node_id": "0055",
+       "start_index": 33,
+       "end_index": 33
+      },
+      {
+       "title": "7.4 Slant",
+       "node_id": "0056",
+       "start_index": 33,
+       "end_index": 33
+      },
+      {
+       "title": "7.5 Other axes",
+       "node_id": "0057",
+       "start_index": 33,
+       "end_index": 33
+      },
+      {
+       "title": "7.6 Instances",
+       "node_id": "0058",
+       "start_index": 33,
+       "end_index": 34
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "IV OpenType",
+   "node_id": "0059",
+   "start_index": 34,
+   "end_index": 52,
+   "nodes": [
+    {
+     "title": "1 Introduction",
+     "node_id": "0060",
+     "start_index": 34,
+     "end_index": 36,
+     "nodes": [
+      {
+       "title": "1.1 How to select font features",
+       "node_id": "0061",
+       "start_index": 34,
+       "end_index": 35
+      },
+      {
+       "title": "1.2 How do I know what font features are supported by my fonts?",
+       "node_id": "0062",
+       "start_index": 35,
+       "end_index": 36
+      }
+     ]
+    },
+    {
+     "title": "2 OpenType scripts and languages",
+     "node_id": "0063",
+     "start_index": 36,
+     "end_index": 36,
+     "nodes": [
+      {
+       "title": "2.1 Script and Language examples",
+       "node_id": "0064",
+       "start_index": 36,
+       "end_index": 36
+      }
+     ]
+    },
+    {
+     "title": "3 OpenType font features",
+     "node_id": "0065",
+     "start_index": 36,
+     "end_index": 52,
+     "nodes": [
+      {
+       "title": "3.1 Tag-based features",
+       "node_id": "0066",
+       "start_index": 39,
+       "end_index": 48
+      },
+      {
+       "title": "3.2 CJK features",
+       "node_id": "0067",
+       "start_index": 48,
+       "end_index": 52
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "V Commands for accents and symbols (`encodings')",
+   "node_id": "0068",
+   "start_index": 52,
+   "end_index": 56,
+   "nodes": [
+    {
+     "title": "1 A new Unicode-based encoding from scratch",
+     "node_id": "0069",
+     "start_index": 52,
+     "end_index": 52
+    },
+    {
+     "title": "The functionality described in this section is experimental.",
+     "node_id": "0070",
+     "start_index": 52,
+     "end_index": 53
+    },
+    {
+     "title": "2 Adjusting a pre-existing encoding",
+     "node_id": "0071",
+     "start_index": 53,
+     "end_index": 55
+    },
+    {
+     "title": "3 Summary of commands",
+     "node_id": "0072",
+     "start_index": 55,
+     "end_index": 56
+    }
+   ]
+  },
+  {
+   "title": "VI LuaTeX-only font features",
+   "node_id": "0073",
+   "start_index": 56,
+   "end_index": 58,
+   "nodes": [
+    {
+     "title": "1 Different font technologies and shapers",
+     "node_id": "0074",
+     "start_index": 56,
+     "end_index": 56
+    },
+    {
+     "title": "2 Custom font features",
+     "node_id": "0075",
+     "start_index": 56,
+     "end_index": 58
+    }
+   ]
+  },
+  {
+   "title": "VII Fonts and features with XeTeX",
+   "node_id": "0076",
+   "start_index": 58,
+   "end_index": 63,
+   "nodes": [
+    {
+     "title": "1 XeTeX-only font features",
+     "node_id": "0077",
+     "start_index": 58,
+     "end_index": 59,
+     "nodes": [
+      {
+       "title": "1.1 Mapping",
+       "node_id": "0078",
+       "start_index": 58,
+       "end_index": 58
+      },
+      {
+       "title": "1.2 Different font technologies: aat, OpenType, and Graphite",
+       "node_id": "0079",
+       "start_index": 58,
+       "end_index": 58
+      },
+      {
+       "title": "Note that from 2020 it appears that X ET E X can no longer support AAT fonts in macOS.",
+       "node_id": "0080",
+       "start_index": 58,
+       "end_index": 59
+      },
+      {
+       "title": "1.3 Vertical typesetting",
+       "node_id": "0081",
+       "start_index": 59,
+       "end_index": 59
+      }
+     ]
+    },
+    {
+     "title": "2 The Graphite renderer",
+     "node_id": "0082",
+     "start_index": 59,
+     "end_index": 59
+    },
+    {
+     "title": "3 macOS's aat fonts",
+     "node_id": "0083",
+     "start_index": 59,
+     "end_index": 63,
+     "nodes": [
+      {
+       "title": "3.1 Ligatures",
+       "node_id": "0084",
+       "start_index": 60,
+       "end_index": 60
+      },
+      {
+       "title": "3.2 Letters",
+       "node_id": "0085",
+       "start_index": 60,
+       "end_index": 60
+      },
+      {
+       "title": "3.3 Numbers",
+       "node_id": "0086",
+       "start_index": 60,
+       "end_index": 60
+      },
+      {
+       "title": "3.4 Contextuals",
+       "node_id": "0087",
+       "start_index": 60,
+       "end_index": 60
+      },
+      {
+       "title": "3.5 Vertical position",
+       "node_id": "0088",
+       "start_index": 60,
+       "end_index": 60
+      },
+      {
+       "title": "3.6 Fractions",
+       "node_id": "0089",
+       "start_index": 60,
+       "end_index": 61
+      },
+      {
+       "title": "3.7 Variants",
+       "node_id": "0090",
+       "start_index": 61,
+       "end_index": 61
+      },
+      {
+       "title": "3.8 Alternates",
+       "node_id": "0091",
+       "start_index": 61,
+       "end_index": 61
+      },
+      {
+       "title": "3.9 Style",
+       "node_id": "0092",
+       "start_index": 61,
+       "end_index": 61
+      },
+      {
+       "title": "3.10 CJK shape",
+       "node_id": "0093",
+       "start_index": 61,
+       "end_index": 61
+      },
+      {
+       "title": "3.11 Character width",
+       "node_id": "0094",
+       "start_index": 61,
+       "end_index": 61
+      },
+      {
+       "title": "3.12 Diacritics",
+       "node_id": "0095",
+       "start_index": 61,
+       "end_index": 62
+      },
+      {
+       "title": "3.13 Annotation",
+       "node_id": "0096",
+       "start_index": 62,
+       "end_index": 63
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "VIII Customisation and programming interface",
+   "node_id": "0097",
+   "start_index": 63,
+   "end_index": 68,
+   "nodes": [
+    {
+     "title": "1 Defining new features",
+     "node_id": "0098",
+     "start_index": 63,
+     "end_index": 64
+    },
+    {
+     "title": "2 Defining new scripts and languages",
+     "node_id": "0099",
+     "start_index": 64,
+     "end_index": 64
+    },
+    {
+     "title": "3 Going behind fontspec's back",
+     "node_id": "0100",
+     "start_index": 64,
+     "end_index": 65
+    },
+    {
+     "title": "4 Renaming existing features & options",
+     "node_id": "0101",
+     "start_index": 65,
+     "end_index": 65
+    },
+    {
+     "title": "5 Programming interface",
+     "node_id": "0102",
+     "start_index": 65,
+     "end_index": 68,
+     "nodes": [
+      {
+       "title": "5.1 Variables",
+       "node_id": "0103",
+       "start_index": 65,
+       "end_index": 66
+      },
+      {
+       "title": "5.2 Functions for loading new fonts and families",
+       "node_id": "0104",
+       "start_index": 66,
+       "end_index": 66
+      },
+      {
+       "title": "5.3 Conditionals",
+       "node_id": "0105",
+       "start_index": 66,
+       "end_index": 68
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

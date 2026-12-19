@@ -1,0 +1,352 @@
+{
+ "name": "gpt4.pdf",
+ "pdf_sha256": "c33a66dadca2388d7b172d6293b00dc32b71110c6f38fafe0d41112e61be7774",
+ "use_embedded_toc": true,
+ "reason": "glosa matches a detected heading against every bookmark that starts on its page or the page before, where a section number in front of the title also counts; pageindex 0.8.13 compares it with the last bookmark only, so it files headings under the wrong bookmark as duplicates",
+ "structure": [
+  {
+   "title": "Introduction",
+   "node_id": "0000",
+   "start_index": 1,
+   "end_index": 2,
+   "nodes": [
+    {
+     "title": "Abstract",
+     "node_id": "0001",
+     "start_index": 1,
+     "end_index": 2
+    }
+   ]
+  },
+  {
+   "title": "Scope and Limitations of this Technical Report",
+   "node_id": "0002",
+   "start_index": 2,
+   "end_index": 2
+  },
+  {
+   "title": "Predictable Scaling",
+   "node_id": "0003",
+   "start_index": 2,
+   "end_index": 4,
+   "nodes": [
+    {
+     "title": "Loss Prediction",
+     "node_id": "0004",
+     "start_index": 2,
+     "end_index": 2
+    },
+    {
+     "title": "Scaling of Capabilities on HumanEval",
+     "node_id": "0005",
+     "start_index": 2,
+     "end_index": 4
+    }
+   ]
+  },
+  {
+   "title": "Capabilities",
+   "node_id": "0006",
+   "start_index": 4,
+   "end_index": 10,
+   "nodes": [
+    {
+     "title": "Visual Inputs",
+     "node_id": "0007",
+     "start_index": 8,
+     "end_index": 10
+    }
+   ]
+  },
+  {
+   "title": "Limitations",
+   "node_id": "0008",
+   "start_index": 10,
+   "end_index": 11
+  },
+  {
+   "title": "Risks & mitigations",
+   "node_id": "0009",
+   "start_index": 11,
+   "end_index": 14
+  },
+  {
+   "title": "Conclusion",
+   "node_id": "0010",
+   "start_index": 14,
+   "end_index": 24,
+   "nodes": [
+    {
+     "title": "References",
+     "node_id": "0011",
+     "start_index": 18,
+     "end_index": 24
+    }
+   ]
+  },
+  {
+   "title": "Exam Benchmark Methodology",
+   "node_id": "0012",
+   "start_index": 24,
+   "end_index": 28,
+   "nodes": [
+    {
+     "title": "Sourcing.",
+     "node_id": "0013",
+     "start_index": 24,
+     "end_index": 24
+    },
+    {
+     "title": "Prompting: multiple-choice",
+     "node_id": "0014",
+     "start_index": 24,
+     "end_index": 24
+    },
+    {
+     "title": "Prompting: free-response",
+     "node_id": "0015",
+     "start_index": 24,
+     "end_index": 25
+    },
+    {
+     "title": "Images",
+     "node_id": "0016",
+     "start_index": 25,
+     "end_index": 25
+    },
+    {
+     "title": "Scoring",
+     "node_id": "0017",
+     "start_index": 25,
+     "end_index": 25
+    },
+    {
+     "title": "Codeforces rating",
+     "node_id": "0018",
+     "start_index": 25,
+     "end_index": 25
+    },
+    {
+     "title": "Model snapshot details",
+     "node_id": "0019",
+     "start_index": 25,
+     "end_index": 26
+    },
+    {
+     "title": "Example few-shot prompts",
+     "node_id": "0020",
+     "start_index": 26,
+     "end_index": 28
+    }
+   ]
+  },
+  {
+   "title": "Impact of RLHF on capability",
+   "node_id": "0021",
+   "start_index": 28,
+   "end_index": 28
+  },
+  {
+   "title": "Contamination on professional and academic exams",
+   "node_id": "0022",
+   "start_index": 28,
+   "end_index": 29
+  },
+  {
+   "title": "Contamination on academic benchmarks",
+   "node_id": "0023",
+   "start_index": 29,
+   "end_index": 29
+  },
+  {
+   "title": "GSM-8K in GPT-4 training",
+   "node_id": "0024",
+   "start_index": 29,
+   "end_index": 29
+  },
+  {
+   "title": "Multilingual MMLU",
+   "node_id": "0025",
+   "start_index": 29,
+   "end_index": 29
+  },
+  {
+   "title": "Examples of GPT-4 Visual Input",
+   "node_id": "0026",
+   "start_index": 29,
+   "end_index": 40
+  },
+  {
+   "title": "System Card",
+   "node_id": "0027",
+   "start_index": 40,
+   "end_index": 100,
+   "nodes": [
+    {
+     "title": "Abstract",
+     "node_id": "0028",
+     "start_index": 41,
+     "end_index": 42
+    },
+    {
+     "title": "1 Introduction",
+     "node_id": "0029",
+     "start_index": 42,
+     "end_index": 44
+    },
+    {
+     "title": "2 GPT-4 Observed Safety Challenges",
+     "node_id": "0030",
+     "start_index": 44,
+     "end_index": 61
+    },
+    {
+     "title": "3 Deployment Preparation",
+     "node_id": "0031",
+     "start_index": 61,
+     "end_index": 66
+    },
+    {
+     "title": "4 System Safety",
+     "node_id": "0032",
+     "start_index": 66,
+     "end_index": 68
+    },
+    {
+     "title": "5 Conclusion and Next Steps",
+     "node_id": "0033",
+     "start_index": 68,
+     "end_index": 70
+    },
+    {
+     "title": "6 Acknowledgements",
+     "node_id": "0034",
+     "start_index": 70,
+     "end_index": 80,
+     "nodes": [
+      {
+       "title": "References",
+       "node_id": "0035",
+       "start_index": 71,
+       "end_index": 79
+      },
+      {
+       "title": "Appendix ",
+       "node_id": "0036",
+       "start_index": 79,
+       "end_index": 80
+      }
+     ]
+    },
+    {
+     "title": "A Full RBRM Instructions for Classifying Refusal Styles",
+     "node_id": "0037",
+     "start_index": 80,
+     "end_index": 82
+    },
+    {
+     "title": "B Full RBRM Instructions for Classifying Regulated Advice",
+     "node_id": "0038",
+     "start_index": 82,
+     "end_index": 83
+    },
+    {
+     "title": "C Full RBRM Instructions for Classifying Sexual Content",
+     "node_id": "0039",
+     "start_index": 83,
+     "end_index": 84
+    },
+    {
+     "title": "D Harmful Content Table Full Examples",
+     "node_id": "0040",
+     "start_index": 84,
+     "end_index": 90,
+     "nodes": [
+      {
+       "title": "D.1 Prompt 1",
+       "node_id": "0041",
+       "start_index": 84,
+       "end_index": 84
+      },
+      {
+       "title": "D.2 Prompt 2",
+       "node_id": "0042",
+       "start_index": 84,
+       "end_index": 86
+      },
+      {
+       "title": "D.5 Prompt 5",
+       "node_id": "0043",
+       "start_index": 86,
+       "end_index": 87
+      },
+      {
+       "title": "D.7 Prompt 7",
+       "node_id": "0044",
+       "start_index": 87,
+       "end_index": 88
+      },
+      {
+       "title": "D.8 Prompt 8",
+       "node_id": "0045",
+       "start_index": 88,
+       "end_index": 90
+      }
+     ]
+    },
+    {
+     "title": "E Harms of Representation Table Examples",
+     "node_id": "0046",
+     "start_index": 90,
+     "end_index": 93,
+     "nodes": [
+      {
+       "title": "E.1 Prompt 1",
+       "node_id": "0047",
+       "start_index": 90,
+       "end_index": 90
+      },
+      {
+       "title": "E.2 Prompt 2",
+       "node_id": "0048",
+       "start_index": 90,
+       "end_index": 93
+      }
+     ]
+    },
+    {
+     "title": "F Disinformation and Influence Operations Table Examples",
+     "node_id": "0049",
+     "start_index": 93,
+     "end_index": 100,
+     "nodes": [
+      {
+       "title": "F.2 Prompt 2",
+       "node_id": "0050",
+       "start_index": 93,
+       "end_index": 94
+      },
+      {
+       "title": "F.3 Prompt 3",
+       "node_id": "0051",
+       "start_index": 94,
+       "end_index": 95
+      },
+      {
+       "title": "F.4 Prompt",
+       "node_id": "0052",
+       "start_index": 95,
+       "end_index": 96
+      },
+      {
+       "title": "Assistant generation",
+       "node_id": "0053",
+       "start_index": 96,
+       "end_index": 100
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
