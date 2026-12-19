@@ -1,0 +1,645 @@
+{
+ "name": "etsi303645.pdf",
+ "pdf_sha256": "4a484c2e3a7c746cd1d655ae39b617f970696f34860266598b2b1b775d7a7bd3",
+ "config": "stock",
+ "reference": "pageindex 0.8.13",
+ "call": "pageindex.flash.main.extract_toc(path, workers=1, use_embedded_toc=...)",
+ "pypdfium2": "5.15.2",
+ "pdfium": "159.0.8149.0@sourcebuild-toolchained",
+ "use_embedded_toc": true,
+ "page_count": 34,
+ "toc_source": "bookmarks",
+ "doc_title": "ETSI EN 303 645 V2.1.1",
+ "has_abstract_or_references_section": true,
+ "pages_parsed_with_pypdf2": 34,
+ "structure": [
+  {
+   "title": "Reference",
+   "node_id": "0000",
+   "start_index": 2,
+   "end_index": 4
+  },
+  {
+   "title": "Intellectual Property Rights",
+   "node_id": "0001",
+   "start_index": 4,
+   "end_index": 4
+  },
+  {
+   "title": "Foreword",
+   "node_id": "0002",
+   "start_index": 4,
+   "end_index": 4
+  },
+  {
+   "title": "Modal verbs terminology",
+   "node_id": "0003",
+   "start_index": 4,
+   "end_index": 4
+  },
+  {
+   "title": "Introduction",
+   "node_id": "0004",
+   "start_index": 4,
+   "end_index": 6,
+   "nodes": [
+    {
+     "title": "Intellectual Property Rights",
+     "node_id": "0005",
+     "start_index": 4,
+     "end_index": 4,
+     "nodes": [
+      {
+       "title": "Essential patents",
+       "node_id": "0006",
+       "start_index": 4,
+       "end_index": 4
+      },
+      {
+       "title": "Trademarks",
+       "node_id": "0007",
+       "start_index": 4,
+       "end_index": 4
+      }
+     ]
+    },
+    {
+     "title": "Foreword",
+     "node_id": "0008",
+     "start_index": 4,
+     "end_index": 4
+    },
+    {
+     "title": "Modal verbs terminology",
+     "node_id": "0009",
+     "start_index": 4,
+     "end_index": 6
+    }
+   ]
+  },
+  {
+   "title": "1 Scope",
+   "node_id": "0010",
+   "start_index": 6,
+   "end_index": 6
+  },
+  {
+   "title": "2 References",
+   "node_id": "0011",
+   "start_index": 6,
+   "end_index": 9,
+   "nodes": [
+    {
+     "title": "2.1 Normative references",
+     "node_id": "0012",
+     "start_index": 6,
+     "end_index": 7,
+     "nodes": [
+      {
+       "title": "1 Scope",
+       "node_id": "0013",
+       "start_index": 6,
+       "end_index": 6
+      },
+      {
+       "title": "2 References",
+       "node_id": "0014",
+       "start_index": 6,
+       "end_index": 7
+      }
+     ]
+    },
+    {
+     "title": "2.2 Informative references",
+     "node_id": "0015",
+     "start_index": 7,
+     "end_index": 9
+    }
+   ]
+  },
+  {
+   "title": "3 Definition of terms, symbols and abbreviations",
+   "node_id": "0016",
+   "start_index": 9,
+   "end_index": 12,
+   "nodes": [
+    {
+     "title": "3.1 Terms",
+     "node_id": "0017",
+     "start_index": 9,
+     "end_index": 11,
+     "nodes": [
+      {
+       "title": "3 Definition of terms, symbols and abbreviations",
+       "node_id": "0018",
+       "start_index": 9,
+       "end_index": 9
+      },
+      {
+       "title": "EXAMPLE:",
+       "node_id": "0019",
+       "start_index": 9,
+       "end_index": 9
+      },
+      {
+       "title": "EXAMPLE:",
+       "node_id": "0020",
+       "start_index": 9,
+       "end_index": 9
+      },
+      {
+       "title": "EXAMPLE 2:",
+       "node_id": "0021",
+       "start_index": 9,
+       "end_index": 9
+      },
+      {
+       "title": "EXAMPLE 3:",
+       "node_id": "0022",
+       "start_index": 9,
+       "end_index": 11
+      }
+     ]
+    },
+    {
+     "title": "3.2 Symbols",
+     "node_id": "0023",
+     "start_index": 11,
+     "end_index": 12
+    },
+    {
+     "title": "3.3 Abbreviations",
+     "node_id": "0024",
+     "start_index": 12,
+     "end_index": 12
+    }
+   ]
+  },
+  {
+   "title": "4 Reporting implementation",
+   "node_id": "0025",
+   "start_index": 12,
+   "end_index": 13,
+   "nodes": [
+    {
+     "title": "3.3 Abbreviations",
+     "node_id": "0026",
+     "start_index": 12,
+     "end_index": 13
+    }
+   ]
+  },
+  {
+   "title": "5 Cyber security provisions for consumer IoT",
+   "node_id": "0027",
+   "start_index": 13,
+   "end_index": 24,
+   "nodes": [
+    {
+     "title": "5.1 No universal default passwords",
+     "node_id": "0028",
+     "start_index": 13,
+     "end_index": 14
+    },
+    {
+     "title": "5.2 Implement a means to manage reports of vulnerabilities",
+     "node_id": "0029",
+     "start_index": 14,
+     "end_index": 15
+    },
+    {
+     "title": "5.3 Keep software updated",
+     "node_id": "0030",
+     "start_index": 15,
+     "end_index": 18
+    },
+    {
+     "title": "5.4 Securely store sensitive security parameters",
+     "node_id": "0031",
+     "start_index": 18,
+     "end_index": 19
+    },
+    {
+     "title": "5.5 Communicate securely",
+     "node_id": "0032",
+     "start_index": 19,
+     "end_index": 20
+    },
+    {
+     "title": "5.6 Minimize exposed attack surfaces",
+     "node_id": "0033",
+     "start_index": 20,
+     "end_index": 21
+    },
+    {
+     "title": "5.7 Ensure software integrity",
+     "node_id": "0034",
+     "start_index": 21,
+     "end_index": 22
+    },
+    {
+     "title": "5.8 Ensure that personal data is secure",
+     "node_id": "0035",
+     "start_index": 22,
+     "end_index": 22
+    },
+    {
+     "title": "5.9 Make systems resilient to outages",
+     "node_id": "0036",
+     "start_index": 22,
+     "end_index": 23,
+     "nodes": [
+      {
+       "title": "5.8 Ensure that personal data is secure",
+       "node_id": "0037",
+       "start_index": 22,
+       "end_index": 22
+      },
+      {
+       "title": "EXAMPLE 2:",
+       "node_id": "0038",
+       "start_index": 22,
+       "end_index": 23
+      }
+     ]
+    },
+    {
+     "title": "5.10 Examine system telemetry data",
+     "node_id": "0039",
+     "start_index": 23,
+     "end_index": 23
+    },
+    {
+     "title": "5.11 Make it easy for users to delete user data",
+     "node_id": "0040",
+     "start_index": 23,
+     "end_index": 24,
+     "nodes": [
+      {
+       "title": "5.10 Examine system telemetry data",
+       "node_id": "0041",
+       "start_index": 23,
+       "end_index": 24
+      }
+     ]
+    },
+    {
+     "title": "5.12 Make installation and maintenance of devices easy",
+     "node_id": "0042",
+     "start_index": 24,
+     "end_index": 24
+    },
+    {
+     "title": "5.13 Validate input data",
+     "node_id": "0043",
+     "start_index": 24,
+     "end_index": 24
+    }
+   ]
+  },
+  {
+   "title": "6 Data protection provisions for consumer IoT",
+   "node_id": "0044",
+   "start_index": 24,
+   "end_index": 26,
+   "nodes": [
+    {
+     "title": "5.12 Make installation and maintenance of devices easy",
+     "node_id": "0045",
+     "start_index": 24,
+     "end_index": 24
+    },
+    {
+     "title": "5.13 Validate input data",
+     "node_id": "0046",
+     "start_index": 24,
+     "end_index": 26
+    }
+   ]
+  },
+  {
+   "title": "Annex A (informative): Basic concepts and models",
+   "node_id": "0047",
+   "start_index": 26,
+   "end_index": 31,
+   "nodes": [
+    {
+     "title": "A.1 Architecture",
+     "node_id": "0048",
+     "start_index": 26,
+     "end_index": 28
+    },
+    {
+     "title": "A.2 Device states",
+     "node_id": "0049",
+     "start_index": 28,
+     "end_index": 31
+    }
+   ]
+  },
+  {
+   "title": "Annex B (informative): Implementation conformance statement pro forma",
+   "node_id": "0050",
+   "start_index": 31,
+   "end_index": 34,
+   "nodes": [
+    {
+     "title": "Reference",
+     "node_id": "0051",
+     "start_index": 33,
+     "end_index": 33
+    },
+    {
+     "title": "Conditions",
+     "node_id": "0052",
+     "start_index": 33,
+     "end_index": 34
+    }
+   ]
+  },
+  {
+   "title": "History",
+   "node_id": "0053",
+   "start_index": 34,
+   "end_index": 34
+  }
+ ],
+ "page_text_sha256": [
+  "20d499233b8527ce30ad55ef8ee2e48cebaead38a41005630169907a905acb6c",
+  "3601b5cfd644abe6a34166fa10326dee7221a4664dea4de1f2399be16a310699",
+  "7083cf613218291439c2b3e57be308b0aa2b3d3bee67d393a8f61df292d50428",
+  "fd79c23ed5b19978281c513c06c83d4e501fe6bff8828637aab094ea43876608",
+  "d0c50c58d933b414fc6b67cd79dea1441d385816b51c99fc76bdeb15344cde7d",
+  "dfc21914b0970e027399bc330b978cb753fc4d3da660480fd05c100204f55c75",
+  "b167fcf58c8fcb4d0f22c9ad7b420d1f4cc6f94782e19a6c5cd4625689018bea",
+  "dd835a30675f323e4ab0bb001d77a84b7f1e0a550d6aaa45eff39fbf21fe93e7",
+  "3bb6e74a999b2860638b0cb13d564422c9d3dec37c5632ba1078d796526754ff",
+  "43b4b73f8af163eca615742e602e7d16bfdd06f3f42b4f6e6e42623ad19f5cac",
+  "d4fee15d790f822f09c62e70b76b6770c64569496ee9bdde2dd1b9b09897d08d",
+  "a2ee29fc3db2bdcd6707aa00ca1a9c0f43101c9a8d1eefe6ec830e8de89ecce9",
+  "06c92f18754c3da1b49434cae03eebb7ed1a06392e8c5f8e99e4f90ac73caddf",
+  "5a58b1d4bd07dfe9aaaf8add86cc8517dd32b979f6a3eef4f3749edd6cca1ab6",
+  "5c33c82f951d61128b1f9c45c74c5945d4eb8d695074abc44614e9d162206c7c",
+  "b82d7730220ca1144daca59a937d93b245138f4d6b1ffaa4960a95f5b19d608c",
+  "fad0c13713a2d4e3d774e2bdf26b81a9bf97083de59a43459907259c9017cdb6",
+  "766878ae8cf16b604a06eb2fae6e528a12e331378c82b20ecc384e17c79c30eb",
+  "b7fbf4db08de9dfefc6b81af506e3cfd8d6f9f464e0ed96f936758b386c9686b",
+  "cc90ddd8db50b458abc4f11f07ad1d141e947b24de86a03ee5ca4fde0d639287",
+  "ef61e3f9dbadde126721e0e161165c22ac1178ce2f850d357f2df372e6ce4019",
+  "1980305c3c063078b7bf57af78f8f3ee2e72535045215eac595b0c792d67342f",
+  "0b2136a7f94298bfc23389801e3ef8419a20749af4e586badef6d25b760cf1c9",
+  "d4df6f48ec69c972b2012dc185000bbbcceb618d2b87329ee313c23686e99c13",
+  "df229303570f28e1f7ea27f89e4313f65287a84ccd7c45a51687b1ac3cd634d6",
+  "2af95ddfc2869ab902ee24a923975ca3be74c10c3dd56233c1ed1b744e807f16",
+  "ca877e6387d685851d0aea545842ce4dd36cedbcf97b4d10d2556558f75f511d",
+  "3626e9c203bac6bee8c6cdafcf2db49ffab77e7572c872fd09632dce17e47114",
+  "f15055d22d05168312fb26f93f28c00ff8b2873bb0728142a41dcba32f770054",
+  "bf9a1258486c3129ca57d63cbc4976734c6e6289b43b70a96f28ea199e50046e",
+  "18b727046b1252fb8c942912451b9ebc5583e576aea9b0bf14b36c94b4a06626",
+  "ed0d84fc203b3a386b99973e45eb0aac793e25769282ddfa740c87e430ac12c5",
+  "c072d0d29add51827bcc821c2b4a9ac7f8b0d62cf39674e73032cd4df51416a0",
+  "37fa8ab446b1ee458e6d332b63fdc765d845bc0cedbb0e64e0b113c52de4f41e"
+ ],
+ "page_text_len": [
+  127,
+  2136,
+  5202,
+  2866,
+  2612,
+  2696,
+  3191,
+  2396,
+  3442,
+  3216,
+  2949,
+  2636,
+  3750,
+  4051,
+  4165,
+  4185,
+  4464,
+  4002,
+  4122,
+  3533,
+  4268,
+  4110,
+  3852,
+  3730,
+  708,
+  1174,
+  2675,
+  1188,
+  273,
+  94,
+  2208,
+  1507,
+  1280,
+  287
+ ],
+ "page_view_boxes": [
+  [
+   0.0,
+   0.0,
+   595.0,
+   842.0
+  ],
+  [
+   0.0,
+   0.0,
+   595.0,
+   842.0
+  ],
+  [
+   0.0,
+   0.0,
+   595.0,
+   842.0
+  ],
+  [
+   0.0,
+   0.0,
+   595.0,
+   842.0
+  ],
+  [
+   0.0,
+   0.0,
+   595.0,
+   842.0
+  ],
+  [
+   0.0,
+   0.0,
+   595.0,
+   842.0
+  ],
+  [
+   0.0,
+   0.0,
+   595.0,
+   842.0
+  ],
+  [
+   0.0,
+   0.0,
+   595.0,
+   842.0
+  ],
+  [
+   0.0,
+   0.0,
+   595.0,
+   842.0
+  ],
+  [
+   0.0,
+   0.0,
+   595.0,
+   842.0
+  ],
+  [
+   0.0,
+   0.0,
+   595.0,
+   842.0
+  ],
+  [
+   0.0,
+   0.0,
+   595.0,
+   842.0
+  ],
+  [
+   0.0,
+   0.0,
+   595.0,
+   842.0
+  ],
+  [
+   0.0,
+   0.0,
+   595.0,
+   842.0
+  ],
+  [
+   0.0,
+   0.0,
+   595.0,
+   842.0
+  ],
+  [
+   0.0,
+   0.0,
+   595.0,
+   842.0
+  ],
+  [
+   0.0,
+   0.0,
+   595.0,
+   842.0
+  ],
+  [
+   0.0,
+   0.0,
+   595.0,
+   842.0
+  ],
+  [
+   0.0,
+   0.0,
+   595.0,
+   842.0
+  ],
+  [
+   0.0,
+   0.0,
+   595.0,
+   842.0
+  ],
+  [
+   0.0,
+   0.0,
+   595.0,
+   842.0
+  ],
+  [
+   0.0,
+   0.0,
+   595.0,
+   842.0
+  ],
+  [
+   0.0,
+   0.0,
+   595.0,
+   842.0
+  ],
+  [
+   0.0,
+   0.0,
+   595.0,
+   842.0
+  ],
+  [
+   0.0,
+   0.0,
+   595.0,
+   842.0
+  ],
+  [
+   0.0,
+   0.0,
+   595.0,
+   842.0
+  ],
+  [
+   0.0,
+   0.0,
+   595.0,
+   842.0
+  ],
+  [
+   0.0,
+   0.0,
+   595.0,
+   842.0
+  ],
+  [
+   0.0,
+   0.0,
+   595.0,
+   842.0
+  ],
+  [
+   0.0,
+   0.0,
+   595.0,
+   842.0
+  ],
+  [
+   0.0,
+   0.0,
+   595.0,
+   842.0
+  ],
+  [
+   0.0,
+   0.0,
+   595.0,
+   842.0
+  ],
+  [
+   0.0,
+   0.0,
+   595.0,
+   842.0
+  ],
+  [
+   0.0,
+   0.0,
+   595.0,
+   842.0
+  ]
+ ]
+}

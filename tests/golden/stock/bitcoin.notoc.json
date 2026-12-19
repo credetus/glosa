@@ -1,0 +1,179 @@
+{
+ "name": "bitcoin.pdf",
+ "pdf_sha256": "b1674191a88ec5cdd733e4240a81803105dc412d6c6708d53ab94fc248f4f553",
+ "config": "stock",
+ "reference": "pageindex 0.8.13",
+ "call": "pageindex.flash.main.extract_toc(path, workers=1, use_embedded_toc=...)",
+ "pypdfium2": "5.15.2",
+ "pdfium": "159.0.8149.0@sourcebuild-toolchained",
+ "use_embedded_toc": false,
+ "page_count": 9,
+ "toc_source": "detected",
+ "doc_title": "Bitcoin: A Peer-to-Peer Electronic Cash System",
+ "has_abstract_or_references_section": true,
+ "pages_parsed_with_pypdf2": 9,
+ "structure": [
+  {
+   "title": "Abstract",
+   "node_id": "0000",
+   "start_index": 1,
+   "end_index": 1
+  },
+  {
+   "title": "1. Introduction",
+   "node_id": "0001",
+   "start_index": 1,
+   "end_index": 1
+  },
+  {
+   "title": "2. Transactions",
+   "node_id": "0002",
+   "start_index": 2,
+   "end_index": 2
+  },
+  {
+   "title": "3. Timestamp Server",
+   "node_id": "0003",
+   "start_index": 2,
+   "end_index": 2
+  },
+  {
+   "title": "4. Proof-of-Work",
+   "node_id": "0004",
+   "start_index": 3,
+   "end_index": 3
+  },
+  {
+   "title": "5. Network",
+   "node_id": "0005",
+   "start_index": 3,
+   "end_index": 4
+  },
+  {
+   "title": "6. Incentive",
+   "node_id": "0006",
+   "start_index": 4,
+   "end_index": 4
+  },
+  {
+   "title": "7. Reclaiming Disk Space",
+   "node_id": "0007",
+   "start_index": 4,
+   "end_index": 4
+  },
+  {
+   "title": "8. Simplified Payment Verification",
+   "node_id": "0008",
+   "start_index": 5,
+   "end_index": 5
+  },
+  {
+   "title": "9. Combining and Splitting Value",
+   "node_id": "0009",
+   "start_index": 5,
+   "end_index": 5
+  },
+  {
+   "title": "10. Privacy",
+   "node_id": "0010",
+   "start_index": 6,
+   "end_index": 6
+  },
+  {
+   "title": "11. Calculations",
+   "node_id": "0011",
+   "start_index": 6,
+   "end_index": 8
+  },
+  {
+   "title": "12. Conclusion",
+   "node_id": "0012",
+   "start_index": 8,
+   "end_index": 8
+  },
+  {
+   "title": "References",
+   "node_id": "0013",
+   "start_index": 9,
+   "end_index": 9
+  }
+ ],
+ "page_text_sha256": [
+  "e08812c4692490a43710d346d3820a7253bb559fd71f161be64014ef3fdefcfa",
+  "0922233dcaf563bdf914e7765d2fedfddc1b9966b62d82f900bf5b01321de098",
+  "22b6cd63d5bf23fdfcc56ca3c90a0f38bd43395f1c33116856e1f822373545ad",
+  "3884a9ceae2c9b472455d38b30f5c69904cd961d296e16947cc3de80370844c9",
+  "de4d7afa28174a45186ac704bca8056ec198729fa64ba9c8327ee889f7607e78",
+  "8ecd0b7dc31760c37255ed10f41031fa38a6164f8176354cea5fa1c445639db5",
+  "2799916e3811d0921d348da741c3ec472b65d468d347cc063caa5b639125fd02",
+  "7adbcd8970a227a2cc63ca7232f4bc0f95959665ee9ad3a2a7c2a09d51902c60",
+  "fbb6bbeac6fc004dfb2486b47931932277fee4b5ab3782942a41478d3a436292"
+ ],
+ "page_text_len": [
+  3046,
+  2414,
+  3081,
+  2759,
+  2283,
+  2614,
+  2173,
+  1721,
+  1123
+ ],
+ "page_view_boxes": [
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ]
+ ]
+}

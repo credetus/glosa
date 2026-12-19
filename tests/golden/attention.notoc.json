@@ -1,0 +1,295 @@
+{
+ "name": "attention.pdf",
+ "pdf_sha256": "bdfaa68d8984f0dc02beaca527b76f207d99b666d31d1da728ee0728182df697",
+ "config": "patched",
+ "reference": "pageindex 0.8.13",
+ "call": "pageindex.flash.main.extract_toc(path, workers=1, use_embedded_toc=...)",
+ "pypdfium2": "5.15.2",
+ "pdfium": "159.0.8149.0@sourcebuild-toolchained",
+ "use_embedded_toc": false,
+ "page_count": 15,
+ "toc_source": "detected",
+ "doc_title": "Provided proper attribution is provided, Google hereby grants permission to reproduce the tables and figures in this paper solely for use in journalistic or scholarly works.",
+ "has_abstract_or_references_section": true,
+ "pages_parsed_with_pypdf2": 0,
+ "structure": [
+  {
+   "title": "Abstract",
+   "node_id": "0000",
+   "start_index": 1,
+   "end_index": 1
+  },
+  {
+   "title": "1 Introduction",
+   "node_id": "0001",
+   "start_index": 2,
+   "end_index": 2
+  },
+  {
+   "title": "2 Background",
+   "node_id": "0002",
+   "start_index": 2,
+   "end_index": 2
+  },
+  {
+   "title": "3 Model Architecture",
+   "node_id": "0003",
+   "start_index": 2,
+   "end_index": 6,
+   "nodes": [
+    {
+     "title": "3.1 Encoder and Decoder Stacks",
+     "node_id": "0004",
+     "start_index": 3,
+     "end_index": 3
+    },
+    {
+     "title": "3.2 Attention",
+     "node_id": "0005",
+     "start_index": 3,
+     "end_index": 5,
+     "nodes": [
+      {
+       "title": "3.2.1 Scaled Dot-Product Attention",
+       "node_id": "0006",
+       "start_index": 4,
+       "end_index": 4
+      },
+      {
+       "title": "3.2.2 Multi-Head Attention",
+       "node_id": "0007",
+       "start_index": 4,
+       "end_index": 5
+      },
+      {
+       "title": "3.2.3 Applications of Attention in our Model",
+       "node_id": "0008",
+       "start_index": 5,
+       "end_index": 5
+      }
+     ]
+    },
+    {
+     "title": "3.3 Position-wise Feed-Forward Networks",
+     "node_id": "0009",
+     "start_index": 5,
+     "end_index": 5
+    },
+    {
+     "title": "3.4 Embeddings and Softmax",
+     "node_id": "0010",
+     "start_index": 5,
+     "end_index": 6
+    },
+    {
+     "title": "3.5 Positional Encoding",
+     "node_id": "0011",
+     "start_index": 6,
+     "end_index": 6
+    }
+   ]
+  },
+  {
+   "title": "4 Why Self-Attention",
+   "node_id": "0012",
+   "start_index": 6,
+   "end_index": 7
+  },
+  {
+   "title": "5 Training",
+   "node_id": "0013",
+   "start_index": 7,
+   "end_index": 8,
+   "nodes": [
+    {
+     "title": "5.1 Training Data and Batching",
+     "node_id": "0014",
+     "start_index": 7,
+     "end_index": 7
+    },
+    {
+     "title": "5.2 Hardware and Schedule",
+     "node_id": "0015",
+     "start_index": 7,
+     "end_index": 7
+    },
+    {
+     "title": "5.3 Optimizer",
+     "node_id": "0016",
+     "start_index": 7,
+     "end_index": 7
+    },
+    {
+     "title": "5.4 Regularization",
+     "node_id": "0017",
+     "start_index": 7,
+     "end_index": 8
+    }
+   ]
+  },
+  {
+   "title": "6 Results",
+   "node_id": "0018",
+   "start_index": 8,
+   "end_index": 10,
+   "nodes": [
+    {
+     "title": "6.1 Machine Translation",
+     "node_id": "0019",
+     "start_index": 8,
+     "end_index": 8
+    },
+    {
+     "title": "6.2 Model Variations",
+     "node_id": "0020",
+     "start_index": 8,
+     "end_index": 9
+    },
+    {
+     "title": "6.3 English Constituency Parsing",
+     "node_id": "0021",
+     "start_index": 9,
+     "end_index": 10
+    }
+   ]
+  },
+  {
+   "title": "7 Conclusion",
+   "node_id": "0022",
+   "start_index": 10,
+   "end_index": 10
+  },
+  {
+   "title": "References",
+   "node_id": "0023",
+   "start_index": 10,
+   "end_index": 15
+  }
+ ],
+ "page_text_sha256": [
+  "2d828273a93d2d4736f5a4c77afb8db45b434766a7d2c9c73ef0e342501f6a27",
+  "adb85903ef13e14e6501c78ac86029e63864fde839a8e6ae60a6a8822516c0e1",
+  "9158f590f824e2ed0f7ff7eb711f65a2278a8c04085f31cc0a7b9bec6c95b925",
+  "f5788d6d47d4905aa9b28d6ed78b4f38b70efea1e1bbe5e50fc755d7df957d55",
+  "15c45b7a6717e841279b4646a8f0df2bad8dad47d47a56155115bd14cf8c900b",
+  "8e9fb1057e95e13361244da1e9f26b844a8dc47f754a1998f36483c23a9ca3a4",
+  "772b6e2b5208cbca01656e6b429235767faf447eb3119bc030c192d8710fc602",
+  "d52f4bc0df51eeb7b7ba9fe6366fd35b2e3842d612f008c42616449a802ee892",
+  "526a42d0912048588254f5198e4fad0339e2a73b7dc0e424f5d40aeba2d5c751",
+  "7368f96e8049f9c9fb2fce153038a4efc45dd28ef3cec1488aa67765cbc5999a",
+  "cc4515f65ef759d3d2e65f48b8f1eebecf8e0e48d808ff284a82bab17c6842cd",
+  "11963d06b0e02b27e70c29d8232475beb2e38be37dbd1fe89d103c10767c354c",
+  "aa51f8420e62658cb505be190944a0649228b3b35c361bb81ff0c40d01158038",
+  "4cb17be10d9902503a06753d276c8d916794f5e764ba3396a437dd4989be3431",
+  "8bb7af2f879eaf950ae2aec3e2f3f6837dd3a8959480ccdcaf0b8f39d21cb687"
+ ],
+ "page_text_len": [
+  2850,
+  4255,
+  1826,
+  2504,
+  3189,
+  3475,
+  3319,
+  3193,
+  2972,
+  3111,
+  3215,
+  3213,
+  813,
+  815,
+  818
+ ],
+ "page_view_boxes": [
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ]
+ ]
+}

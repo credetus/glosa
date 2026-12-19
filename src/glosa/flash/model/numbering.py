@@ -1,0 +1,133 @@
+# Derived from PageIndex (MIT, (c) 2025 Vectify AI).
+"""Numbering-prefix detection and numeric parsing."""
+
+from __future__ import annotations
+
+import math
+import re
+import unicodedata
+
+from .._unicode import numbering_prefix
+from .char_stats import _trim_unicode_ws
+from .span_line import (
+    Line,
+    raw_text_of_line,
+)
+
+# --------------------------------------------------------------------------- #
+# Numbering detection #
+# --------------------------------------------------------------------------- #
+
+
+# Section-numbering prefix (see ``_unicode.numbering_prefix``): a leading
+# Roman or digit label (group 1), a dotted lowercase a-h (group 2), or a dotted
+# lowercase ivx (group 3). ``\p{Number}`` is matched by Unicode category.
+
+# Bracketed numeric labels such as "[1]" or "(1)".
+_BRACKETED_NUM_RE = re.compile(r"^[\[\(] *([1-9][0-9]?) *[\)\]]")
+
+
+# string grammar (ToNumber). ASCII digits ONLY: Python's
+# ``\d`` and ``float`` both accept Unicode decimal digits (e.g. Arabic-Indic
+# ٢) and ``float`` also accepts ``1_000`` / ``inf`` / ``nan``, none of which
+# ``Number`` accepts -- hence the explicit ``[0-9]`` classes. The mantissa is
+# ``[0-9]+(?:\.[0-9]*)?``, the same language as the grammar's
+# ``[0-9]+\.?[0-9]*`` but with one way to split a digit run, so a failed match
+# backtracks in linear time (the ambiguous form is quadratic on a long digit
+# run followed by anything else, and whole lines reach ``to_number``).
+_TO_NUMBER_DEC = re.compile(r"^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$")
+_TO_NUMBER_INF = re.compile(r"^[+-]?Infinity$")
+_TO_NUMBER_HEX = re.compile(r"^0[xX][0-9a-fA-F]+$")
+_TO_NUMBER_OCT = re.compile(r"^0[oO][0-7]+$")
+_TO_NUMBER_BIN = re.compile(r"^0[bB][01]+$")
+
+
+def _radix_value(digits: str, base: int) -> float:
+    """A 0x/0o/0b literal's value; Infinity past the float range, where ``float(int)`` would raise."""
+    try:
+        return float(int(digits, base))
+    except OverflowError:
+        return math.inf
+
+
+def to_number(text: str) -> float:
+    """NFKC-normalized numeric conversion with decimal, exponent, hex, octal, binary, and Infinity forms."""
+    if text is None:
+        return math.nan
+    token_value = _trim_unicode_ws(unicodedata.normalize("NFKC", text))
+    if token_value == "":
+        return 0.0
+    if _TO_NUMBER_INF.match(token_value):
+        return -math.inf if token_value[0] == "-" else math.inf
+    if _TO_NUMBER_HEX.match(token_value):
+        return _radix_value(token_value[2:], 16)
+    if _TO_NUMBER_OCT.match(token_value):
+        return _radix_value(token_value[2:], 8)
+    if _TO_NUMBER_BIN.match(token_value):
+        return _radix_value(token_value[2:], 2)
+    if _TO_NUMBER_DEC.match(token_value):
+        return float(token_value)
+    return math.nan
+
+
+def _detect_numbering(line: Line) -> None:
+    """Detect leading section numbering and cache the numbering kind and text on the line."""
+    if line.state_slot != -1:
+        return                                           # already computed
+    line.state_slot = 0
+    if line.char_count() <= 0:
+        return
+    # Drop-capital / large-first-char detection (layout branch).
+    # If first span is smaller, sits above the next non-empty span, and is
+    # numeric -> use that span's text as the numbering.
+    if len(line.primary_slot) > 1:
+        secondary_item = line.primary_slot[0]
+        candidate_item = line.primary_slot[2] if (line.primary_slot[1].char_count() <= 0 and len(line.primary_slot) > 2) else line.primary_slot[1]
+        if (
+            secondary_item.bbox_height() < candidate_item.bbox_height()
+            and secondary_item.bottom_edge() > candidate_item.bottom_edge() + 0.05 * candidate_item.bbox_height()
+            and not math.isnan(to_number(secondary_item.text))
+        ):
+            line.state_slot = 1
+            line.style_slot = secondary_item.text
+            return
+    text = raw_text_of_line(line)
+    groups = numbering_prefix(text)
+    if groups is not None:
+        roman_or_digit, letter, roman_lower = groups
+        if roman_or_digit and "1" <= roman_or_digit[0] <= "9":
+            line.state_slot = 1
+            line.style_slot = roman_or_digit
+            return
+        if roman_or_digit or roman_lower:
+            # Roman uppercase (group 1) or other -- both uppercase-ish
+            line.state_slot = 2
+            line.style_slot = roman_or_digit or roman_lower
+            return
+        if letter:
+            line.state_slot = 3
+            line.style_slot = letter
+            return
+    second_matrix = _BRACKETED_NUM_RE.match(text)
+    if second_matrix:
+        line.state_slot = 1
+        line.style_slot = second_matrix.group(1)
+        return
+
+
+def numbering_text(line: Line) -> str:
+    """get the cached numbering string."""
+    _detect_numbering(line)
+    return line.style_slot
+
+
+def numbering_value(line: Line) -> float:
+    """get numbering as a number, NaN if non-digit numbering."""
+    text = numbering_text(line)
+    return to_number(text) if line.state_slot == 1 else math.nan
+
+
+def numbering_kind(line: Line) -> int:
+    """get numbering type (0 none, 1 digit, 2 upper, 3 lower)."""
+    _detect_numbering(line)
+    return line.state_slot

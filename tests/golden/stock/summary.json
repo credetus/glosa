@@ -1,0 +1,590 @@
+{
+ "call": "pageindex.flash.main.extract_toc(path, workers=1, use_embedded_toc=...)",
+ "a": "patched",
+ "b": "stock",
+ "documents": [
+  {
+   "name": "attention.pdf",
+   "toc": {
+    "a": {
+     "nodes": 38,
+     "depth": 4,
+     "toc_source": "bookmarks"
+    },
+    "b": {
+     "nodes": 38,
+     "depth": 4,
+     "toc_source": "bookmarks"
+    },
+    "identical_structure": true,
+    "same_toc_source": true,
+    "same_doc_title": true,
+    "same_has_abstract_or_references_section": true,
+    "node_diff": {
+     "same": 38,
+     "pages": 0,
+     "title": 0,
+     "only_a": 0,
+     "only_b": 0
+    },
+    "page_texts_differ": 3,
+    "view_boxes_differ": 0
+   },
+   "notoc": {
+    "a": {
+     "nodes": 24,
+     "depth": 3,
+     "toc_source": "detected"
+    },
+    "b": {
+     "nodes": 24,
+     "depth": 3,
+     "toc_source": "detected"
+    },
+    "identical_structure": true,
+    "same_toc_source": true,
+    "same_doc_title": true,
+    "same_has_abstract_or_references_section": true,
+    "node_diff": {
+     "same": 24,
+     "pages": 0,
+     "title": 0,
+     "only_a": 0,
+     "only_b": 0
+    },
+    "page_texts_differ": 3,
+    "view_boxes_differ": 0
+   }
+  },
+  {
+   "name": "bitcoin.pdf",
+   "toc": {
+    "a": {
+     "nodes": 14,
+     "depth": 1,
+     "toc_source": "detected"
+    },
+    "b": {
+     "nodes": 14,
+     "depth": 1,
+     "toc_source": "detected"
+    },
+    "identical_structure": true,
+    "same_toc_source": true,
+    "same_doc_title": true,
+    "same_has_abstract_or_references_section": true,
+    "node_diff": {
+     "same": 14,
+     "pages": 0,
+     "title": 0,
+     "only_a": 0,
+     "only_b": 0
+    },
+    "page_texts_differ": 1,
+    "view_boxes_differ": 0
+   },
+   "notoc": {
+    "a": {
+     "nodes": 14,
+     "depth": 1,
+     "toc_source": "detected"
+    },
+    "b": {
+     "nodes": 14,
+     "depth": 1,
+     "toc_source": "detected"
+    },
+    "identical_structure": true,
+    "same_toc_source": true,
+    "same_doc_title": true,
+    "same_has_abstract_or_references_section": true,
+    "node_diff": {
+     "same": 14,
+     "pages": 0,
+     "title": 0,
+     "only_a": 0,
+     "only_b": 0
+    },
+    "page_texts_differ": 1,
+    "view_boxes_differ": 0
+   }
+  },
+  {
+   "name": "bert.pdf",
+   "toc": {
+    "a": {
+     "nodes": 39,
+     "depth": 3,
+     "toc_source": "detected"
+    },
+    "b": {
+     "nodes": 39,
+     "depth": 3,
+     "toc_source": "detected"
+    },
+    "identical_structure": true,
+    "same_toc_source": true,
+    "same_doc_title": true,
+    "same_has_abstract_or_references_section": true,
+    "node_diff": {
+     "same": 39,
+     "pages": 0,
+     "title": 0,
+     "only_a": 0,
+     "only_b": 0
+    },
+    "page_texts_differ": 4,
+    "view_boxes_differ": 0
+   },
+   "notoc": {
+    "a": {
+     "nodes": 39,
+     "depth": 3,
+     "toc_source": "detected"
+    },
+    "b": {
+     "nodes": 39,
+     "depth": 3,
+     "toc_source": "detected"
+    },
+    "identical_structure": true,
+    "same_toc_source": true,
+    "same_doc_title": true,
+    "same_has_abstract_or_references_section": true,
+    "node_diff": {
+     "same": 39,
+     "pages": 0,
+     "title": 0,
+     "only_a": 0,
+     "only_b": 0
+    },
+    "page_texts_differ": 4,
+    "view_boxes_differ": 0
+   }
+  },
+  {
+   "name": "gpt4.pdf",
+   "toc": {
+    "a": {
+     "nodes": 67,
+     "depth": 4,
+     "toc_source": "bookmarks"
+    },
+    "b": {
+     "nodes": 67,
+     "depth": 4,
+     "toc_source": "bookmarks"
+    },
+    "identical_structure": true,
+    "same_toc_source": true,
+    "same_doc_title": true,
+    "same_has_abstract_or_references_section": true,
+    "node_diff": {
+     "same": 67,
+     "pages": 0,
+     "title": 0,
+     "only_a": 0,
+     "only_b": 0
+    },
+    "page_texts_differ": 6,
+    "view_boxes_differ": 0
+   },
+   "notoc": {
+    "a": {
+     "nodes": 62,
+     "depth": 2,
+     "toc_source": "detected"
+    },
+    "b": {
+     "nodes": 62,
+     "depth": 2,
+     "toc_source": "detected"
+    },
+    "identical_structure": true,
+    "same_toc_source": true,
+    "same_doc_title": true,
+    "same_has_abstract_or_references_section": true,
+    "node_diff": {
+     "same": 62,
+     "pages": 0,
+     "title": 0,
+     "only_a": 0,
+     "only_b": 0
+    },
+    "page_texts_differ": 6,
+    "view_boxes_differ": 0
+   }
+  },
+  {
+   "name": "darkmatter.pdf",
+   "toc": {
+    "a": {
+     "nodes": 73,
+     "depth": 4,
+     "toc_source": "detected"
+    },
+    "b": {
+     "nodes": 73,
+     "depth": 4,
+     "toc_source": "detected"
+    },
+    "identical_structure": true,
+    "same_toc_source": true,
+    "same_doc_title": true,
+    "same_has_abstract_or_references_section": true,
+    "node_diff": {
+     "same": 73,
+     "pages": 0,
+     "title": 0,
+     "only_a": 0,
+     "only_b": 0
+    },
+    "page_texts_differ": 69,
+    "view_boxes_differ": 0
+   },
+   "notoc": {
+    "a": {
+     "nodes": 73,
+     "depth": 4,
+     "toc_source": "detected"
+    },
+    "b": {
+     "nodes": 73,
+     "depth": 4,
+     "toc_source": "detected"
+    },
+    "identical_structure": true,
+    "same_toc_source": true,
+    "same_doc_title": true,
+    "same_has_abstract_or_references_section": true,
+    "node_diff": {
+     "same": 73,
+     "pages": 0,
+     "title": 0,
+     "only_a": 0,
+     "only_b": 0
+    },
+    "page_texts_differ": 69,
+    "view_boxes_differ": 0
+   }
+  },
+  {
+   "name": "uscons.pdf",
+   "toc": {
+    "a": {
+     "nodes": 63,
+     "depth": 3,
+     "toc_source": "detected"
+    },
+    "b": {
+     "nodes": 63,
+     "depth": 3,
+     "toc_source": "detected"
+    },
+    "identical_structure": true,
+    "same_toc_source": true,
+    "same_doc_title": true,
+    "same_has_abstract_or_references_section": true,
+    "node_diff": {
+     "same": 63,
+     "pages": 0,
+     "title": 0,
+     "only_a": 0,
+     "only_b": 0
+    },
+    "page_texts_differ": 0,
+    "view_boxes_differ": 0
+   },
+   "notoc": {
+    "a": {
+     "nodes": 63,
+     "depth": 3,
+     "toc_source": "detected"
+    },
+    "b": {
+     "nodes": 63,
+     "depth": 3,
+     "toc_source": "detected"
+    },
+    "identical_structure": true,
+    "same_toc_source": true,
+    "same_doc_title": true,
+    "same_has_abstract_or_references_section": true,
+    "node_diff": {
+     "same": 63,
+     "pages": 0,
+     "title": 0,
+     "only_a": 0,
+     "only_b": 0
+    },
+    "page_texts_differ": 0,
+    "view_boxes_differ": 0
+   }
+  },
+  {
+   "name": "ecma404.pdf",
+   "toc": {
+    "a": {
+     "nodes": 11,
+     "depth": 2,
+     "toc_source": "detected"
+    },
+    "b": {
+     "nodes": 11,
+     "depth": 2,
+     "toc_source": "detected"
+    },
+    "identical_structure": true,
+    "same_toc_source": true,
+    "same_doc_title": true,
+    "same_has_abstract_or_references_section": true,
+    "node_diff": {
+     "same": 11,
+     "pages": 0,
+     "title": 0,
+     "only_a": 0,
+     "only_b": 0
+    },
+    "page_texts_differ": 0,
+    "view_boxes_differ": 16
+   },
+   "notoc": {
+    "a": {
+     "nodes": 11,
+     "depth": 2,
+     "toc_source": "detected"
+    },
+    "b": {
+     "nodes": 11,
+     "depth": 2,
+     "toc_source": "detected"
+    },
+    "identical_structure": true,
+    "same_toc_source": true,
+    "same_doc_title": true,
+    "same_has_abstract_or_references_section": true,
+    "node_diff": {
+     "same": 11,
+     "pages": 0,
+     "title": 0,
+     "only_a": 0,
+     "only_b": 0
+    },
+    "page_texts_differ": 0,
+    "view_boxes_differ": 16
+   }
+  },
+  {
+   "name": "etsi303645.pdf",
+   "toc": {
+    "a": {
+     "nodes": 54,
+     "depth": 3,
+     "toc_source": "bookmarks"
+    },
+    "b": {
+     "nodes": 54,
+     "depth": 3,
+     "toc_source": "bookmarks"
+    },
+    "identical_structure": true,
+    "same_toc_source": true,
+    "same_doc_title": true,
+    "same_has_abstract_or_references_section": true,
+    "node_diff": {
+     "same": 54,
+     "pages": 0,
+     "title": 0,
+     "only_a": 0,
+     "only_b": 0
+    },
+    "page_texts_differ": 0,
+    "view_boxes_differ": 0
+   },
+   "notoc": {
+    "a": {
+     "nodes": 41,
+     "depth": 3,
+     "toc_source": "detected"
+    },
+    "b": {
+     "nodes": 41,
+     "depth": 3,
+     "toc_source": "detected"
+    },
+    "identical_structure": true,
+    "same_toc_source": true,
+    "same_doc_title": true,
+    "same_has_abstract_or_references_section": true,
+    "node_diff": {
+     "same": 41,
+     "pages": 0,
+     "title": 0,
+     "only_a": 0,
+     "only_b": 0
+    },
+    "page_texts_differ": 0,
+    "view_boxes_differ": 0
+   }
+  },
+  {
+   "name": "fontspec.pdf",
+   "toc": {
+    "a": {
+     "nodes": 138,
+     "depth": 5,
+     "toc_source": "bookmarks"
+    },
+    "b": {
+     "nodes": 140,
+     "depth": 5,
+     "toc_source": "bookmarks"
+    },
+    "identical_structure": false,
+    "same_toc_source": true,
+    "same_doc_title": true,
+    "same_has_abstract_or_references_section": true,
+    "node_diff": {
+     "same": 137,
+     "pages": 0,
+     "title": 1,
+     "only_a": 0,
+     "only_b": 2
+    },
+    "page_texts_differ": 8,
+    "view_boxes_differ": 68
+   },
+   "notoc": {
+    "a": {
+     "nodes": 60,
+     "depth": 3,
+     "toc_source": "detected"
+    },
+    "b": {
+     "nodes": 63,
+     "depth": 3,
+     "toc_source": "detected"
+    },
+    "identical_structure": false,
+    "same_toc_source": true,
+    "same_doc_title": true,
+    "same_has_abstract_or_references_section": true,
+    "node_diff": {
+     "same": 57,
+     "pages": 2,
+     "title": 1,
+     "only_a": 0,
+     "only_b": 3
+    },
+    "page_texts_differ": 8,
+    "view_boxes_differ": 68
+   }
+  },
+  {
+   "name": "deepseek-r1.pdf",
+   "toc": {
+    "a": {
+     "nodes": 98,
+     "depth": 4,
+     "toc_source": "bookmarks"
+    },
+    "b": {
+     "nodes": 96,
+     "depth": 4,
+     "toc_source": "bookmarks"
+    },
+    "identical_structure": false,
+    "same_toc_source": true,
+    "same_doc_title": true,
+    "same_has_abstract_or_references_section": true,
+    "node_diff": {
+     "same": 96,
+     "pages": 0,
+     "title": 0,
+     "only_a": 2,
+     "only_b": 0
+    },
+    "page_texts_differ": 4,
+    "view_boxes_differ": 0
+   },
+   "notoc": {
+    "a": {
+     "nodes": 80,
+     "depth": 4,
+     "toc_source": "detected"
+    },
+    "b": {
+     "nodes": 79,
+     "depth": 4,
+     "toc_source": "detected"
+    },
+    "identical_structure": false,
+    "same_toc_source": true,
+    "same_doc_title": true,
+    "same_has_abstract_or_references_section": true,
+    "node_diff": {
+     "same": 74,
+     "pages": 2,
+     "title": 3,
+     "only_a": 1,
+     "only_b": 0
+    },
+    "page_texts_differ": 4,
+    "view_boxes_differ": 0
+   }
+  },
+  {
+   "name": "deepseek-v3.pdf",
+   "toc": {
+    "a": {
+     "nodes": 88,
+     "depth": 5,
+     "toc_source": "bookmarks"
+    },
+    "b": {
+     "nodes": 88,
+     "depth": 5,
+     "toc_source": "bookmarks"
+    },
+    "identical_structure": true,
+    "same_toc_source": true,
+    "same_doc_title": true,
+    "same_has_abstract_or_references_section": true,
+    "node_diff": {
+     "same": 88,
+     "pages": 0,
+     "title": 0,
+     "only_a": 0,
+     "only_b": 0
+    },
+    "page_texts_differ": 6,
+    "view_boxes_differ": 0
+   },
+   "notoc": {
+    "a": {
+     "nodes": 58,
+     "depth": 3,
+     "toc_source": "detected"
+    },
+    "b": {
+     "nodes": 58,
+     "depth": 3,
+     "toc_source": "detected"
+    },
+    "identical_structure": true,
+    "same_toc_source": true,
+    "same_doc_title": true,
+    "same_has_abstract_or_references_section": true,
+    "node_diff": {
+     "same": 58,
+     "pages": 0,
+     "title": 0,
+     "only_a": 0,
+     "only_b": 0
+    },
+    "page_texts_differ": 6,
+    "view_boxes_differ": 0
+   }
+  }
+ ]
+}

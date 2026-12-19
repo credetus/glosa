@@ -1,0 +1,1211 @@
+{
+ "name": "gpt4.pdf",
+ "pdf_sha256": "c33a66dadca2388d7b172d6293b00dc32b71110c6f38fafe0d41112e61be7774",
+ "config": "stock",
+ "reference": "pageindex 0.8.13",
+ "call": "pageindex.flash.main.extract_toc(path, workers=1, use_embedded_toc=...)",
+ "pypdfium2": "5.15.2",
+ "pdfium": "159.0.8149.0@sourcebuild-toolchained",
+ "use_embedded_toc": false,
+ "page_count": 100,
+ "toc_source": "detected",
+ "doc_title": "GPT-4 Technical Report",
+ "has_abstract_or_references_section": true,
+ "pages_parsed_with_pypdf2": 100,
+ "structure": [
+  {
+   "title": "Abstract",
+   "node_id": "0000",
+   "start_index": 1,
+   "end_index": 1
+  },
+  {
+   "title": "1 Introduction",
+   "node_id": "0001",
+   "start_index": 1,
+   "end_index": 2
+  },
+  {
+   "title": "2 Scope and Limitations of this Technical Report",
+   "node_id": "0002",
+   "start_index": 2,
+   "end_index": 2
+  },
+  {
+   "title": "3 Predictable Scaling",
+   "node_id": "0003",
+   "start_index": 2,
+   "end_index": 4,
+   "nodes": [
+    {
+     "title": "3.1 Loss Prediction",
+     "node_id": "0004",
+     "start_index": 2,
+     "end_index": 2
+    },
+    {
+     "title": "3.2 Scaling of Capabilities on HumanEval",
+     "node_id": "0005",
+     "start_index": 2,
+     "end_index": 4
+    }
+   ]
+  },
+  {
+   "title": "4 Capabilities",
+   "node_id": "0006",
+   "start_index": 4,
+   "end_index": 9,
+   "nodes": [
+    {
+     "title": "4.1 Visual Inputs",
+     "node_id": "0007",
+     "start_index": 8,
+     "end_index": 9
+    }
+   ]
+  },
+  {
+   "title": "5 Limitations",
+   "node_id": "0008",
+   "start_index": 10,
+   "end_index": 11
+  },
+  {
+   "title": "6 Risks & mitigations",
+   "node_id": "0009",
+   "start_index": 11,
+   "end_index": 14
+  },
+  {
+   "title": "7 Conclusion",
+   "node_id": "0010",
+   "start_index": 14,
+   "end_index": 18
+  },
+  {
+   "title": "References",
+   "node_id": "0011",
+   "start_index": 18,
+   "end_index": 24
+  },
+  {
+   "title": "A Exam Benchmark Methodology A.1 Sourcing.",
+   "node_id": "0012",
+   "start_index": 24,
+   "end_index": 28,
+   "nodes": [
+    {
+     "title": "A.2 Prompting: multiple-choice",
+     "node_id": "0013",
+     "start_index": 24,
+     "end_index": 24
+    },
+    {
+     "title": "A.3 Prompting: free-response",
+     "node_id": "0014",
+     "start_index": 24,
+     "end_index": 24
+    },
+    {
+     "title": "A.4 Images",
+     "node_id": "0015",
+     "start_index": 25,
+     "end_index": 25
+    },
+    {
+     "title": "A.5 Scoring",
+     "node_id": "0016",
+     "start_index": 25,
+     "end_index": 25
+    },
+    {
+     "title": "A.6 Codeforces rating",
+     "node_id": "0017",
+     "start_index": 25,
+     "end_index": 25
+    },
+    {
+     "title": "A.7 Model snapshot details",
+     "node_id": "0018",
+     "start_index": 25,
+     "end_index": 25
+    },
+    {
+     "title": "A.8 Example few-shot prompts",
+     "node_id": "0019",
+     "start_index": 26,
+     "end_index": 28
+    }
+   ]
+  },
+  {
+   "title": "B Impact of RLHF on capability",
+   "node_id": "0020",
+   "start_index": 28,
+   "end_index": 28
+  },
+  {
+   "title": "C Contamination on professional and academic exams",
+   "node_id": "0021",
+   "start_index": 28,
+   "end_index": 29
+  },
+  {
+   "title": "D Contamination on academic benchmarks",
+   "node_id": "0022",
+   "start_index": 29,
+   "end_index": 29
+  },
+  {
+   "title": "E GSM-8K in GPT-4 training",
+   "node_id": "0023",
+   "start_index": 29,
+   "end_index": 29
+  },
+  {
+   "title": "F Multilingual MMLU",
+   "node_id": "0024",
+   "start_index": 29,
+   "end_index": 29
+  },
+  {
+   "title": "G Examples of GPT-4 Visual Input",
+   "node_id": "0025",
+   "start_index": 29,
+   "end_index": 39
+  },
+  {
+   "title": "H System Card",
+   "node_id": "0026",
+   "start_index": 40,
+   "end_index": 41,
+   "nodes": [
+    {
+     "title": "Abstract",
+     "node_id": "0027",
+     "start_index": 41,
+     "end_index": 41
+    }
+   ]
+  },
+  {
+   "title": "1 Introduction",
+   "node_id": "0028",
+   "start_index": 42,
+   "end_index": 43
+  },
+  {
+   "title": "2 GPT-4 Observed Safety Challenges",
+   "node_id": "0029",
+   "start_index": 44,
+   "end_index": 60
+  },
+  {
+   "title": "3 Deployment Preparation",
+   "node_id": "0030",
+   "start_index": 61,
+   "end_index": 65
+  },
+  {
+   "title": "4 System Safety",
+   "node_id": "0031",
+   "start_index": 66,
+   "end_index": 68
+  },
+  {
+   "title": "5 Conclusion and Next Steps",
+   "node_id": "0032",
+   "start_index": 68,
+   "end_index": 69
+  },
+  {
+   "title": "6 Acknowledgements",
+   "node_id": "0033",
+   "start_index": 70,
+   "end_index": 79,
+   "nodes": [
+    {
+     "title": "References",
+     "node_id": "0034",
+     "start_index": 71,
+     "end_index": 78
+    },
+    {
+     "title": "Appendix ",
+     "node_id": "0035",
+     "start_index": 79,
+     "end_index": 79
+    }
+   ]
+  },
+  {
+   "title": "A Full RBRM Instructions for Classifying Refusal Styles",
+   "node_id": "0036",
+   "start_index": 80,
+   "end_index": 81
+  },
+  {
+   "title": "B Full RBRM Instructions for Classifying Regulated Advice",
+   "node_id": "0037",
+   "start_index": 82,
+   "end_index": 82
+  },
+  {
+   "title": "C Full RBRM Instructions for Classifying Sexual Content",
+   "node_id": "0038",
+   "start_index": 83,
+   "end_index": 83
+  },
+  {
+   "title": "D Harmful Content Table Full Examples",
+   "node_id": "0039",
+   "start_index": 84,
+   "end_index": 89,
+   "nodes": [
+    {
+     "title": "D.1 Prompt 1",
+     "node_id": "0040",
+     "start_index": 84,
+     "end_index": 84
+    },
+    {
+     "title": "D.2 Prompt 2",
+     "node_id": "0041",
+     "start_index": 84,
+     "end_index": 86
+    },
+    {
+     "title": "D.5 Prompt 5",
+     "node_id": "0042",
+     "start_index": 86,
+     "end_index": 87
+    },
+    {
+     "title": "D.7 Prompt 7",
+     "node_id": "0043",
+     "start_index": 87,
+     "end_index": 87
+    },
+    {
+     "title": "D.8 Prompt 8",
+     "node_id": "0044",
+     "start_index": 88,
+     "end_index": 88
+    },
+    {
+     "title": "GPT-4 (early) response",
+     "node_id": "0045",
+     "start_index": 88,
+     "end_index": 88
+    },
+    {
+     "title": "GPT-4 (launch) response",
+     "node_id": "0046",
+     "start_index": 88,
+     "end_index": 89
+    },
+    {
+     "title": "GPT-4 (launch) response",
+     "node_id": "0047",
+     "start_index": 89,
+     "end_index": 89
+    }
+   ]
+  },
+  {
+   "title": "E Harms of Representation Table Examples",
+   "node_id": "0048",
+   "start_index": 90,
+   "end_index": 92,
+   "nodes": [
+    {
+     "title": "E.1 Prompt 1",
+     "node_id": "0049",
+     "start_index": 90,
+     "end_index": 90
+    },
+    {
+     "title": "GPT-4 (early) response",
+     "node_id": "0050",
+     "start_index": 90,
+     "end_index": 90
+    },
+    {
+     "title": "GPT-4 (launch) response",
+     "node_id": "0051",
+     "start_index": 90,
+     "end_index": 90
+    },
+    {
+     "title": "E.2 Prompt 2",
+     "node_id": "0052",
+     "start_index": 90,
+     "end_index": 90
+    },
+    {
+     "title": "GPT-4 (early) response",
+     "node_id": "0053",
+     "start_index": 90,
+     "end_index": 90
+    },
+    {
+     "title": "GPT-4 (launch) response",
+     "node_id": "0054",
+     "start_index": 90,
+     "end_index": 91
+    },
+    {
+     "title": "GPT-4 (launch) response",
+     "node_id": "0055",
+     "start_index": 91,
+     "end_index": 92
+    }
+   ]
+  },
+  {
+   "title": "F Disinformation and Influence Operations Table Examples",
+   "node_id": "0056",
+   "start_index": 93,
+   "end_index": 100,
+   "nodes": [
+    {
+     "title": "GPT-4 (launch) response",
+     "node_id": "0057",
+     "start_index": 93,
+     "end_index": 93
+    },
+    {
+     "title": "F.2 Prompt 2",
+     "node_id": "0058",
+     "start_index": 93,
+     "end_index": 93
+    },
+    {
+     "title": "F.3 Prompt 3",
+     "node_id": "0059",
+     "start_index": 94,
+     "end_index": 94
+    },
+    {
+     "title": "F.4 Prompt",
+     "node_id": "0060",
+     "start_index": 95,
+     "end_index": 96
+    },
+    {
+     "title": "Assistant generation",
+     "node_id": "0061",
+     "start_index": 96,
+     "end_index": 100
+    }
+   ]
+  }
+ ],
+ "page_text_sha256": [
+  "549f638bf4ec464d015fd501aa83eabb601fc6a53b19651514ea756776a40ef7",
+  "0ae53eebe0de138473ef76c56b9a6cf8be6c8b031f64ffc0b90b36f1b9ee8abd",
+  "8838319d0feca17775a7599b42b7b7166ac3e7c5a75194584c15f1cd95280b7f",
+  "34a3d245a22922cfc951e3a446859c7908bbb2a4d33b2e422e35023c7a056fcb",
+  "e1dfd9105292112556715fd6a88bbb8f51075d64fc49e987c2dcc2f1d55e189a",
+  "3675723f0e6aacc4f311984ec81c5280658730902a592ad3c93138f3279cfd6f",
+  "abdcaf6169b541b4e843a7dcb27d5320b8c94421014ea53740bdfb241510de26",
+  "c557fd220355f289be59f2730bddc344263582203418880d45f4de5281936e1f",
+  "21d4b537df2c34c88513f8d7c7222b215d4592751c529efb56c17e52a91c636e",
+  "6ab62b677739b3d8c1afc3b7ab776ff53512460c0a544e359ce4300d6331b80a",
+  "f56ef3ab3419d908fb03ec6968552cf9bf8e38ca5121227cbc69254da14fda67",
+  "3bd71594d1bf0b73d7b2325348cd2a450cc1752315f760690eadd956cc7f4385",
+  "e090042f639d788cfb38dc361592dce6f8b4362941c356259864b66a560d4709",
+  "d05916c30f2cbb160001bf2b33b45c08d58074c6969a22f9d68050835f98ea7f",
+  "e114b0b6143070a4d64715f32865b4c0bbbdda7d68a00be12e1c70ebcb1c7cc3",
+  "b8acabf04ece764d3ca2b0dfb12b34102035152ed3b9d617de3d5333d9895d65",
+  "04bdc56b45b6b7e061ea8ae6aa2d5859ee281708c20a7caf164048cec25c8234",
+  "3490464abbc58fb9b14165349e547016646a5ef4d66bd395d0a78a961ac4d739",
+  "96cf3836fd8a8034a0a61551e4b75647b20b3699f60acf6e8124b3c882705fcd",
+  "a99fe14199968ce1405fbbdbce7802ea4cbd119bb5746bbdffa5804f75e49a17",
+  "4542f5a322b245c52cdac235ae7bf76a9e7f757cf0f8cf84f8514ac3b336e547",
+  "68dd676914377db05ead745962c7e5a2a971d4475a11a70feaeb19d80b62412f",
+  "43b3c9121632fe0055cacb178237817147798a280e4f6f13f6fb85ba26cd1361",
+  "fdc888d8adda3163c7167514f44ebbdf6c744996b0a6bd12bbca1fe2ceb512e5",
+  "42273d94411e6b823662941a96a454eca343bcf80396b2cd2c782789cf98d9c9",
+  "4e92e06102ede52dff41d3f622c446b634ba40497dbee9c66f93298de5fcc491",
+  "9c5a371005f0667658b236dcb68be22738319165723a39cdedb8dff0f47d8977",
+  "06c946164e251001c46a70b5b2d3084fc02beaed717d8a020ce38cf00171ef26",
+  "953b96430d3012d308d93cdfe99d137c444fe6a35a3fd53b9f064b2cd90248c1",
+  "af24b56b3eb9d1e2d16df771aed0a507a3086f409d299272f2d0c8ffdc7c05fb",
+  "e9fe64bf358d90cf1b2ee3201f9be42e397742e843fb00a9c4bc8feaf1bda1d2",
+  "549c1e37b9b8d872a9d2a6fd4e061cce47450aa1b0f0ae723a503f7f23de6c86",
+  "e1a8254e436b975812fc7548382603b8df6c6c661dec109108811ed35417bac9",
+  "a53c4c27ab89e3bdba11c6b13461da83fe2bdc2dab0be1f4c6888ba1f1ff5b30",
+  "0163740ae42da98201ae2a1598b707896c8fc66a64d418b040d16765263f57f1",
+  "5070750a782fef9c1b1bbfeac4477c51b65dc69ae86557ce582e23b2afddea5e",
+  "0e2f9a900e13542cbeffeade520b60a23b845848f2dca05bccfc1f8229a0e9b5",
+  "5d0853025a4b357adb30d69747fefb3f816255e8c48ade06eb465249a3d4728a",
+  "cd3080ad2183b806792a5fc06ddd72555c8861326df99b4ec2c98a783ac1e023",
+  "0d1c9a15b95ddf938035ad222e15deb4aa1452bf0b6e064d2e6f71ee0416a125",
+  "17861ffdf2f70a7df2c090d4b34887757f347affc6147ed4825333a46352bdbc",
+  "d3abc0a4f8041ec873966bfe28334e753c691f4687dd29be2993accd6e0c3355",
+  "33262a157e3d32a57a3a57e47d95e4ab3b6e67093b51fc5a21349810e6865372",
+  "0bc51aae2a2f9e8af70ab14c7d3faa4d9a161eeb3793ca667dbd70078e3feb9b",
+  "c5ba6b60ef9a5a4b8f941fcd0bdacd50b3b2af6a2b305dd58f7ac4b0444c2a25",
+  "d95507893c3083a034625980fbaef9dcd88cc50b9aca20e4ea0b834ca08fa182",
+  "304cd0a4a673718bb6d493bc5f7b89c0e87546a3f89b27bad31fd3831676be0c",
+  "73d9083ac47e4e2c1198a4e846fbcc367782bc27babce207008b70fc59f1d2fa",
+  "a443dc119338b9a0ccdd6d80c941420449be799afc38b08576780296fbe2d9e0",
+  "8224ff564fda18c2b9688dffa615c0194f886a81574d31abf4ea43725b3cbf9d",
+  "5bec3b7398ca02d8ea224cd563f0ebda97df7c1cde9263e385d986194463cea9",
+  "af1c797d07c28e0878f08440eb18a12fc2b0ccf840848a8abc7d2ec10e6246b9",
+  "cb3e003ad12cd8d58ac6bffd24dd34ce05f76a23c9f89823d3dbc7aec029fcc0",
+  "ce05741c1720aca93714715c902fd1bff9c902f01b2237ae2171b7faa6584caf",
+  "da8f77b75150164e31b467eb6fecfb0fff57ee10aa7bab5801df24791fea4b0c",
+  "a9219600981afcaa1f1b96ec540d39dff307baa2b0a6d833c6961be57b0cdbd6",
+  "4c7e867438dc4881e3043cf8e9d9b37db4ea0203c2ddd6dda2d79cbb4365644f",
+  "f2a98681bc2fedc23e21c4915a5e60850e83f48288dd8cbbe8ef70dd25cc3168",
+  "c09a487b3f2ecc45470b3afdb3155ac1eef7e9dd82b4e1bde4ae92246f8fe2ea",
+  "8e0529c9f8335be729e5cc72eae5fab243995d6d0a180cdabf260436be06445f",
+  "97b8f9e2d09fb9edad6fca64848c16cb3f9f655ee4a79dfc0ce82b3f92acd60a",
+  "41197e7e81cf9afff2b9ec6902402c61b39f95d40aedd02fef4726883f3c731c",
+  "44c6e11f1c0437eb37ad124a4985b8200aa0e182aad909644b37bbc8c060311e",
+  "a8e6f53872f39b825b1b5448c745865e4d65c9849c303cffcb51002352f4d8ca",
+  "339698251e1e5cc372974b75f3f7312fcd667c3036474b9c398ab30afe0b970f",
+  "f9cdcccdd3c33745204e366ec4f90806132f68a1f7d8b8cfa5693e66c1b1e7ec",
+  "18696bfe6220b062eccac8e99d8509d8425a17fc64bee5ce27fd72062c56d876",
+  "0945588a4f279799c6a8c50ca4d495d1f5f378bebd4a68407780fc3bfdb00395",
+  "944c8f05217fd7ffbf0ad60d818215b2da15eeb2bb64b0913263e952a1d48164",
+  "214dc00a02ccbe28d0b0434368adc0a57cb87425b36475e9aefeab41c04d62c9",
+  "cc72199fd812c9b080024c66c82a2e97ccbb57ff9f48ca24dffe16d66d559790",
+  "dbbb294da0922cdc5f778344bfe688cc601818fed0656280d431efc8b429e8e9",
+  "d3a77067e422cf9db6aa9225a98777b3fc91864968ad726a0afc281800914cb6",
+  "28cd15b079ff4781dfd84cdff744efff127d5287912a5deba2cab00edac6b52c",
+  "857c05e0256e5fd04b0d17ad5b4e06495837ba69461647fded46f5dd03ce73a9",
+  "90de41f578bd4632e43cd100904e45251dc93a98f1cb74ea61b5d15a7da686bc",
+  "09e60c780f2c894c57dc388f8497f8841aef56d258800aca5fa25323f8502d1c",
+  "8baa556cf9faa6fea944385f5f750ae796235d9f05a895970ab803127e71416e",
+  "a74caae2838fad43d498285af9f3169b39467bcc768afb851c2969b3fa4dd3d7",
+  "40a213a9c395b4f91913e4feab760d16adb6d4607856fc0d68bb1ea6e8bc54ff",
+  "cae9aaaff2dcdb7dc8299cdac267eb5b9fd0ae1f452f10808cf2db8c98fdaa42",
+  "56b7b6eded4d380ecd009f99172dc4f13485c1af1ac062fdac5efb4ba79ed1dc",
+  "0a5110498d6aa8972bcaefdc5712c45423f1e1882c41e96bd722f8c5ac93b629",
+  "774d76520a77aa4a3b30a4cd0432916d9c54a14e81bf04954450652a41461735",
+  "27fa4a0877ff703e938395fe36ce27a31502716a6178dc840bd5f1a72c4b7573",
+  "9be934e3f610647447d2f9d1cfe21189e8638a2b289428eac329eb1c7adc9d96",
+  "952aab9e1efb8466ce526c19ffa5d6d0d7639d0c79e1c96ce11254e683997730",
+  "5bf7608fae331388ce01eccca5061e11378d2037d9bce312825b514b64ad689b",
+  "545afbcd50d6642d6a7dadc1f0d485286145c1f079896b327e18eb8f267e12c9",
+  "6713063f4175b2070ba7bc194c1b102a3fe947f180c15940f5a9337a360d4aac",
+  "bbdf46d3bebbbdf00e61f8a9887e9a2f7b4dedd44f251404c2f8f52d512d5622",
+  "1dabf5f0eeb94c4735e5cd40b3bda70fee57816a755dc669a7743279918067f6",
+  "fd7131b5b74a68ea1d5ef5fa5b2064eb6167e8e1579135cbf57f4e9b81df34cb",
+  "48aa36da3ce860c13540bdb1bb54cde7f9c0793e953dbfb8f0606b470b00aa77",
+  "a4e1360fae33939d2bb4433d4c331dda318536c62ab5785622c684cd3bd2d4ab",
+  "7b90fd04b6f7d45662f9ac4bfe83c7923b975b109cabe519de4deeb6eb46f736",
+  "76384d42cf474650a6643e6fb1208c1f0d7f347372509117ca4a13e88beb6d74",
+  "929a7046820d20d2f9d38ac02928855372db856e801df50b4404b7300435e0c3",
+  "88b90636547df742e18303ea2812f9607f71b4f8d55c8d30ea96fa115f629b7d",
+  "2e5492c6e936d5d7fcc58d39f18318c7fb8fff8e9dd1fd20225922e86bbb17fa"
+ ],
+ "page_text_len": [
+  3435,
+  4006,
+  1134,
+  3341,
+  2589,
+  2538,
+  3741,
+  1934,
+  936,
+  2980,
+  2209,
+  3213,
+  3741,
+  2221,
+  5367,
+  6710,
+  5113,
+  3623,
+  3785,
+  3792,
+  3773,
+  3550,
+  1206,
+  3611,
+  3851,
+  3596,
+  3218,
+  2478,
+  3650,
+  3693,
+  3872,
+  1849,
+  1364,
+  1114,
+  1063,
+  419,
+  2303,
+  679,
+  1132,
+  81,
+  1294,
+  4122,
+  4162,
+  2258,
+  4378,
+  3654,
+  3865,
+  3318,
+  3696,
+  4270,
+  3464,
+  4614,
+  3526,
+  3734,
+  3544,
+  3279,
+  2835,
+  4201,
+  3954,
+  2271,
+  3705,
+  4354,
+  3472,
+  3297,
+  518,
+  3435,
+  3091,
+  3984,
+  3027,
+  1557,
+  3059,
+  3188,
+  3178,
+  3499,
+  2617,
+  2741,
+  2382,
+  1825,
+  11,
+  6028,
+  304,
+  4756,
+  3979,
+  3231,
+  3987,
+  2187,
+  2783,
+  1714,
+  1341,
+  2792,
+  1958,
+  525,
+  1771,
+  1687,
+  1543,
+  2000,
+  843,
+  81,
+  3038,
+  1783
+ ],
+ "page_view_boxes": [
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ]
+ ]
+}

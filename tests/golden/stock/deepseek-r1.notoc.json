@@ -1,0 +1,1215 @@
+{
+ "name": "deepseek-r1.pdf",
+ "pdf_sha256": "b191b0a365a64b4ab2791d117069ed17a2933d03554a662ced58b37df52018f4",
+ "config": "stock",
+ "reference": "pageindex 0.8.13",
+ "call": "pageindex.flash.main.extract_toc(path, workers=1, use_embedded_toc=...)",
+ "pypdfium2": "5.15.2",
+ "pdfium": "159.0.8149.0@sourcebuild-toolchained",
+ "use_embedded_toc": false,
+ "page_count": 86,
+ "toc_source": "detected",
+ "doc_title": "DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning",
+ "has_abstract_or_references_section": true,
+ "pages_parsed_with_pypdf2": 86,
+ "structure": [
+  {
+   "title": "Abstract",
+   "node_id": "0000",
+   "start_index": 1,
+   "end_index": 1
+  },
+  {
+   "title": "1. Introduction",
+   "node_id": "0001",
+   "start_index": 1,
+   "end_index": 2
+  },
+  {
+   "title": "2. DeepSeek-R1-Zero",
+   "node_id": "0002",
+   "start_index": 2,
+   "end_index": 4,
+   "nodes": [
+    {
+     "title": "2.1. Group Relative Policy Optimization",
+     "node_id": "0003",
+     "start_index": 2,
+     "end_index": 3
+    },
+    {
+     "title": "2.2. Reward Design",
+     "node_id": "0004",
+     "start_index": 3,
+     "end_index": 4
+    }
+   ]
+  },
+  {
+   "title": "𝑅𝑒𝑤𝑎𝑟𝑑 rule = 𝑅𝑒𝑤𝑎𝑟𝑑 acc + 𝑅𝑒𝑤𝑎𝑟𝑑 format",
+   "node_id": "0005",
+   "start_index": 4,
+   "end_index": 12,
+   "nodes": [
+    {
+     "title": "2.3. Incentivize Reasoning Capability in LLMs",
+     "node_id": "0006",
+     "start_index": 4,
+     "end_index": 6
+    },
+    {
+     "title": "3. DeepSeek-R1",
+     "node_id": "0007",
+     "start_index": 6,
+     "end_index": 8,
+     "nodes": [
+      {
+       "title": "3.1. Model-based Rewards",
+       "node_id": "0008",
+       "start_index": 6,
+       "end_index": 7
+      },
+      {
+       "title": "3.2. Training Details",
+       "node_id": "0009",
+       "start_index": 7,
+       "end_index": 8,
+       "nodes": [
+        {
+         "title": "3.2.1. Training Details of the First RL Stage",
+         "node_id": "0010",
+         "start_index": 7,
+         "end_index": 8
+        },
+        {
+         "title": "3.2.2. Training Details of the Second RL Stage",
+         "node_id": "0011",
+         "start_index": 8,
+         "end_index": 8
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "4. Experiment",
+     "node_id": "0012",
+     "start_index": 8,
+     "end_index": 9
+    },
+    {
+     "title": "5. Ethics and Safety Statement",
+     "node_id": "0013",
+     "start_index": 10,
+     "end_index": 10
+    },
+    {
+     "title": "6. Conclusion, Limitation, and Future Work",
+     "node_id": "0014",
+     "start_index": 10,
+     "end_index": 11
+    },
+    {
+     "title": "7. Author List",
+     "node_id": "0015",
+     "start_index": 11,
+     "end_index": 12
+    }
+   ]
+  },
+  {
+   "title": "Appendix ",
+   "node_id": "0016",
+   "start_index": 13,
+   "end_index": 65,
+   "nodes": [
+    {
+     "title": "A. Background",
+     "node_id": "0017",
+     "start_index": 13,
+     "end_index": 17,
+     "nodes": [
+      {
+       "title": "A.1. DeepSeek-V3",
+       "node_id": "0018",
+       "start_index": 13,
+       "end_index": 13
+      },
+      {
+       "title": "A.2. Conventional Post-Training Paradigm",
+       "node_id": "0019",
+       "start_index": 13,
+       "end_index": 14
+      },
+      {
+       "title": "A.3. A Comparison of GRPO and PPO",
+       "node_id": "0020",
+       "start_index": 14,
+       "end_index": 17
+      }
+     ]
+    },
+    {
+     "title": "B. Training Details",
+     "node_id": "0021",
+     "start_index": 17,
+     "end_index": 37,
+     "nodes": [
+      {
+       "title": "B.1. RL Infrastructure",
+       "node_id": "0022",
+       "start_index": 17,
+       "end_index": 18
+      },
+      {
+       "title": "B.2. Reward Model Prompt",
+       "node_id": "0023",
+       "start_index": 18,
+       "end_index": 19
+      },
+      {
+       "title": "B.3. Data Recipe",
+       "node_id": "0024",
+       "start_index": 19,
+       "end_index": 19
+      },
+      {
+       "title": "B.3. 1. RL Data",
+       "node_id": "0025",
+       "start_index": 19,
+       "end_index": 20
+      },
+      {
+       "title": "B.3. 2. DeepSeek-R1 Cold Start",
+       "node_id": "0026",
+       "start_index": 20,
+       "end_index": 26
+      },
+      {
+       "title": "B.3. 3. 800K Supervised Data",
+       "node_id": "0027",
+       "start_index": 26,
+       "end_index": 34,
+       "nodes": [
+        {
+         "title": "Listing 6 | An example SFT trajectory from reasoning data related to code.",
+         "node_id": "0028",
+         "start_index": 31,
+         "end_index": 34
+        }
+       ]
+      },
+      {
+       "title": "B.4. Hyper-Parameters",
+       "node_id": "0029",
+       "start_index": 34,
+       "end_index": 34
+      },
+      {
+       "title": "B.4. 1. Hyper-Parameters of DeepSeek-R1-Zero-Qwen-32B",
+       "node_id": "0030",
+       "start_index": 34,
+       "end_index": 34
+      },
+      {
+       "title": "B.4. 2. Hyper-Parameters of SFT",
+       "node_id": "0031",
+       "start_index": 35,
+       "end_index": 35
+      },
+      {
+       "title": "B.4. 3. Hyper-Parameters of Distillation",
+       "node_id": "0032",
+       "start_index": 35,
+       "end_index": 35
+      },
+      {
+       "title": "B.4. 4. Training Cost",
+       "node_id": "0033",
+       "start_index": 35,
+       "end_index": 35
+      },
+      {
+       "title": "B.5. Reward Hacking",
+       "node_id": "0034",
+       "start_index": 35,
+       "end_index": 35
+      },
+      {
+       "title": "B.6. Ablation Study of Language Consistency Reward",
+       "node_id": "0035",
+       "start_index": 35,
+       "end_index": 37
+      }
+     ]
+    },
+    {
+     "title": "C. Self-Evolution of DeepSeek-R1-Zero",
+     "node_id": "0036",
+     "start_index": 37,
+     "end_index": 39,
+     "nodes": [
+      {
+       "title": "C.1. Evolution of Reasoning Capability in DeepSeek-R1-Zero during Training",
+       "node_id": "0037",
+       "start_index": 37,
+       "end_index": 38
+      },
+      {
+       "title": "C.2. Evolution of Advanced Reasoning Behaviors in DeepSeek-R1-Zero during Training",
+       "node_id": "0038",
+       "start_index": 38,
+       "end_index": 39
+      }
+     ]
+    },
+    {
+     "title": "D. Evaluation of DeepSeek-R1",
+     "node_id": "0039",
+     "start_index": 39,
+     "end_index": 54,
+     "nodes": [
+      {
+       "title": "D.1. Experiment Setup",
+       "node_id": "0040",
+       "start_index": 39,
+       "end_index": 41
+      },
+      {
+       "title": "D.2. Main Results",
+       "node_id": "0041",
+       "start_index": 41,
+       "end_index": 44
+      },
+      {
+       "title": "D.3. DeepSeek-R1 Safety Report",
+       "node_id": "0042",
+       "start_index": 44,
+       "end_index": 44
+      },
+      {
+       "title": "D.3. 1. Risk Control System for DeepSeek-R1",
+       "node_id": "0043",
+       "start_index": 44,
+       "end_index": 46
+      },
+      {
+       "title": "D.3. 2. R1 Safety Evaluation on Standard Benchmarks",
+       "node_id": "0044",
+       "start_index": 46,
+       "end_index": 48
+      },
+      {
+       "title": "D.3. 3. Safety Taxonomic Study of R1 on In-House Benchmark",
+       "node_id": "0045",
+       "start_index": 48,
+       "end_index": 52
+      },
+      {
+       "title": "D.3. 4. Multilingual Safety Performance",
+       "node_id": "0046",
+       "start_index": 53,
+       "end_index": 53
+      },
+      {
+       "title": "D.3. 5. Robustness against Jailbreaking",
+       "node_id": "0047",
+       "start_index": 53,
+       "end_index": 54
+      }
+     ]
+    },
+    {
+     "title": "E. More Analysis",
+     "node_id": "0048",
+     "start_index": 54,
+     "end_index": 60,
+     "nodes": [
+      {
+       "title": "E.1. Performance Comparison with DeepSeek-V3",
+       "node_id": "0049",
+       "start_index": 54,
+       "end_index": 57
+      },
+      {
+       "title": "E.2. Generalization to Real-World Competitions",
+       "node_id": "0050",
+       "start_index": 57,
+       "end_index": 57
+      },
+      {
+       "title": "E.3. Mathematical Capabilities Breakdown by Categories",
+       "node_id": "0051",
+       "start_index": 57,
+       "end_index": 57
+      },
+      {
+       "title": "E.4. An Analysis on CoT Length",
+       "node_id": "0052",
+       "start_index": 57,
+       "end_index": 60
+      },
+      {
+       "title": "E.5. Performance of Each Stage on Problems of Varying Difficulty",
+       "node_id": "0053",
+       "start_index": 60,
+       "end_index": 60
+      }
+     ]
+    },
+    {
+     "title": "F. DeepSeek-R1 Distillation",
+     "node_id": "0054",
+     "start_index": 60,
+     "end_index": 62,
+     "nodes": [
+      {
+       "title": "F.1. Distillation v.s. Reinforcement Learning",
+       "node_id": "0055",
+       "start_index": 61,
+       "end_index": 62
+      }
+     ]
+    },
+    {
+     "title": "G. Discussion",
+     "node_id": "0056",
+     "start_index": 62,
+     "end_index": 64,
+     "nodes": [
+      {
+       "title": "G.1. Key Findings",
+       "node_id": "0057",
+       "start_index": 62,
+       "end_index": 63
+      },
+      {
+       "title": "G.2. Unsuccessful Attempts",
+       "node_id": "0058",
+       "start_index": 63,
+       "end_index": 64
+      }
+     ]
+    },
+    {
+     "title": "H. Related Work",
+     "node_id": "0059",
+     "start_index": 64,
+     "end_index": 65,
+     "nodes": [
+      {
+       "title": "H.1. Chain-of-thought Reasoning",
+       "node_id": "0060",
+       "start_index": 64,
+       "end_index": 64
+      },
+      {
+       "title": "H.2. Scaling Inference-time Compute",
+       "node_id": "0061",
+       "start_index": 64,
+       "end_index": 65
+      },
+      {
+       "title": "H.3. Reinforcement Learning for Reasoning Enhancement",
+       "node_id": "0062",
+       "start_index": 65,
+       "end_index": 65
+      },
+      {
+       "title": "I. Open Weights, Code, and Data",
+       "node_id": "0063",
+       "start_index": 65,
+       "end_index": 65
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Here is an example of running the inference code to interact with DeepSeek-R1:",
+   "node_id": "0064",
+   "start_index": 66,
+   "end_index": 82,
+   "nodes": [
+    {
+     "title": "Evaluation",
+     "node_id": "0065",
+     "start_index": 66,
+     "end_index": 67
+    },
+    {
+     "title": "Evaluation",
+     "node_id": "0066",
+     "start_index": 67,
+     "end_index": 68
+    },
+    {
+     "title": "Evaluation",
+     "node_id": "0067",
+     "start_index": 68,
+     "end_index": 69
+    },
+    {
+     "title": "Evaluation",
+     "node_id": "0068",
+     "start_index": 69,
+     "end_index": 70
+    },
+    {
+     "title": "Evaluation",
+     "node_id": "0069",
+     "start_index": 70,
+     "end_index": 71
+    },
+    {
+     "title": "Evaluation",
+     "node_id": "0070",
+     "start_index": 71,
+     "end_index": 72
+    },
+    {
+     "title": "Evaluation",
+     "node_id": "0071",
+     "start_index": 72,
+     "end_index": 73
+    },
+    {
+     "title": "Evaluation",
+     "node_id": "0072",
+     "start_index": 73,
+     "end_index": 74
+    },
+    {
+     "title": "Evaluation",
+     "node_id": "0073",
+     "start_index": 74,
+     "end_index": 75
+    },
+    {
+     "title": "Evaluation",
+     "node_id": "0074",
+     "start_index": 75,
+     "end_index": 76
+    },
+    {
+     "title": "Evaluation",
+     "node_id": "0075",
+     "start_index": 76,
+     "end_index": 77
+    },
+    {
+     "title": "Evaluation",
+     "node_id": "0076",
+     "start_index": 77,
+     "end_index": 78
+    },
+    {
+     "title": "References",
+     "node_id": "0077",
+     "start_index": 79,
+     "end_index": 82
+    }
+   ]
+  },
+  {
+   "title": "B. Y. Lin. ZeroEval: A Unified Framework for Evaluating Language Models, July 2024. URL",
+   "node_id": "0078",
+   "start_index": 82,
+   "end_index": 86
+  }
+ ],
+ "page_text_sha256": [
+  "db24fc681d4a1abab91d8f89372507fe40318230aec60651725b128dfe4b2385",
+  "7d27df234600e3125445a6f2faa1d9987b121614ace42950cf09e7be03d2f5b9",
+  "6965ce14323df227aabd41e70dcb37a196ff029b6bdfe46c390130b316be7242",
+  "7d958b6f4471cf25c15de57da3faab4b60e70a3c4e38e9c629d05cc082c9173f",
+  "c38cf7bf7fe6d723de8cf90e7f8495257c7b39971e2b2ad82db047f7f14f69d4",
+  "d901740961a302fe5b08fc0c47e278f69f93ef808e488903efeb21e2e41794c5",
+  "57e87205947298aa8c0201455410533435b0b9fd9991b760ed9ced8938611eed",
+  "e24267450b60db3ab8e718f7eb391d68f8561474eaf32d78e2d4250b3401ef46",
+  "57788409ce385fd07e1e163a8bf46dfa4162629cc49f0b692fc3e39feabbfae0",
+  "0b1e53c267c330213f7bbbca4230128819075562102c0a5dd6e9197810e26bdf",
+  "e75ad9c649dbdf99403a47bb9cd41bb23746d21ba54365a5ab35a2c24d6ca01f",
+  "7caa283fa840f4593fea20212493c53e4b7cf3f6995788722ee363d7b749b658",
+  "45786be6ffafc66ef2e5dcb799ff84996ec56ae28fd55970da03e1fdfcaa6a24",
+  "675999d55d7a9bf024e40684b0b2f13de954988fc38a9abdfd112b097224ca3f",
+  "b642edb9532bc2ce518ddd8cf71a7061ae5ece78cc206ce0e1b539373679354b",
+  "0df55d839563e2f1b3c223502719201b0218745ddb8632c9e284fc25625fe869",
+  "f6612830f792d5a3c47665791f6ea43804ebd7af5ea4f0fdd3ccd5cfab280cd4",
+  "1c68bc1439533aa7dafa29cbb5054963306276b734ca93d339ad55ecdf176a49",
+  "e5a490349b15fd193be11c0c31fdc709b4a643aee842b4e58b115bfa3b3c821c",
+  "92078558f384428cdde36a7f320b2a78b47205bc91a63db85f52b7bae38e31fa",
+  "2f7fa6aaa085383759b63ea93c4835efac044bf78ccc8898dd81042473f3377a",
+  "de31deb24df099e004fb6014c4688145afef7905175264668d24dc2b9816f6d1",
+  "4e2ab25cdb33d8aee037b6496e5da16cf07787e43be35037dbc2df9f60ee04b8",
+  "416962332cae2a79974ea19a247de370f8ab3431b92f8a409bd91b61be8a37b3",
+  "86f535cd901e7ada72efd9c5a0e8db14cc73b8c45819aad932ef409004b26072",
+  "b6f306fbecf3a6a1862858e5da244651be31ae053a65fa5d54c9d6238b2c10e1",
+  "e7dd2932f022663266ea6b81c8ec6b52402dbea637b41da6eb1ec35ad3e1541c",
+  "e6be681dddcf4374e187c5f583fb8a01f23940122ca682648ba90d8b258cf5c6",
+  "453e7d475ab3e8a93e0e4669ebcfd3f25456e7ecfba69b39ad752e0de9fb46be",
+  "c74ab417571ca38b3978567781347be89aca5e0fa7a508dff3c26f45ffc8d0fa",
+  "d27c06f8210fb87e9578e893df2d374c37f2a967950ab7a2ea2807e4f335cdbf",
+  "0b24c0f38cce4f224c38e58daea433745316f3fcd0de4b4fda8eb07784c05b95",
+  "95e59f535fc9178e1b14990b25875fed78cd8ba8d60e8ebacd4dd8d45a683881",
+  "e252057a6ce7e218a490b63025a5fa07a91b2f2e4f75ed802bc9e65d021e6314",
+  "e002c2c94e9a3ff52dae5fd9aa483c12a60512a4f0efbb6add5f62825d8d059c",
+  "5e5a546f01e59e54a84ec3d40019417ede90284b7ee115dccb93cb2446bb25cb",
+  "f67c917090c67be78b5b09ed01d98c2b2d4d9b3496aee4ccbea3c53758ea1c42",
+  "f95528e3433956f7912e71fbad94a100e7f37a5961adc11ebeee4c99bde8c60c",
+  "e1db8a2149f8c362936b7495b7145939d2442f0bd3c9e1b781c5db7c46d1b50a",
+  "92dd505c112f45e6a6988a9be0aef5f53eca31640bbfc3f4afd5d5d8c2f746af",
+  "4432c13de2098954ac626c4985f800edadf5922db63994ec0912df4c0df4ac1c",
+  "c5559084960c6fda370f71328bd25e9c248acc48dada1665043567e942b0c078",
+  "71895bf6248feff73a6e33374f4c7dd00239b30ccbe6884252ee3324af4aecab",
+  "ff04f14b151fd2d3c4f8f9d3840d73691173613b043160ea34061ed7ebc03abd",
+  "d1b68ed75588118b4b3c88bf58e748174cf06a649334bc4e343ee1454fca7f1f",
+  "48cb824b06d8aa4b1dc5c878df7e8f6372982c2febf4fd6c887b5cc4fc5bf540",
+  "7c82ee08d6f5c2fd7f3efc162bc444e2aafe4c022dfccbadf63464ee103e188b",
+  "d3f2defe3c7b0948e1175dca0b900efcda5e85ff6ac06e24c996030472782994",
+  "631a1bc28b34c74fd40a0b3a78447a9c6cab429629daf283c0cc9c64b34521ec",
+  "5cf7946d6d45fef36937cc0fd56a16f1a45a320a9505ec83a3d5b5cbe54b7772",
+  "67f7bcf22acede74ec396f18d5fa785ec7499e7830439adef0d38dc218adb2d5",
+  "3843aac59a172ce623b68d0c5ab51bb982da8f82061796aa345131cae7104898",
+  "06a3c326f3c353e969c35a575ac980d980ba83ec9f906b8a0fdf693723ac3901",
+  "0cb38fd30ce16c459541d1894c50b0be9fa013b0aa1be508524854d5bddde4a5",
+  "754d21e02a40000f5e3b1f923652811e90f73d8125c5ab2cd6530311e35305db",
+  "835a70d8e2a5b60bb75473608ac26ca9fa6c79c366357c0354fa4caeb003ac13",
+  "cd8bc58ecbda5d476f1e36bec8a3bd223765d4dcf0018d8c405a79bcdb59dfa1",
+  "4f6542bf27764443afccbc4b4e585d843fb8caf3a3a83fe71f5d45f27b9403d9",
+  "d51898f536d413dc7017cd0ad603b021dfc006ec1deed3622eece92c4f2f6e02",
+  "be7d41043e5a0509dc54714b6888033f35aa691ca15d2a81519df3165a8d93e4",
+  "e338c50e3807130308da8712e3be0142b5ec780f5f978bb4746758807a5590e0",
+  "5e5bdd8df7efc6ece14473921dcbf5575cd826f35cac7931cdd8159bc7aa8d26",
+  "09280d10fb6d5e3fcbcf7f3b1e19ed6520ce037bca913093292dee417e6a40ac",
+  "9954894ff9118f81c4d9f88067ac2f3ff3bee16b27671366ba453c7ab85dab33",
+  "2134154ce1091155ea35b6e66ac55359cd2fe01da6b52884e1b7d2e35e4bd67d",
+  "f4305a8bbb3cfcc77e6af3228d03b497bc4c81150cd3e41f4debbcf5577899dc",
+  "3e2c64bbfed61d5b9cd43c7adbf56ef45293aacbf3aaca7f99df03b22469c452",
+  "f223a39d0ff8e160b6b9c0ca3e4d73ceadf89f142b1b373dac38fc2dd09a4e34",
+  "85689cefcfd4314d01107274671d7eafa02ca7a43fc8e7577b38641b19fac5fb",
+  "468b512bf1adbffdace5071664973754ea538c600f6003c30de85702d9ae8434",
+  "570aae3ed24028a31125c9e661d0b141c3ccc14e963a2aaf3c444a6f52c47c70",
+  "5fc358973ebd18648bf625a13d55b92a091a0f8304b7d11186b9759adff91e9d",
+  "134baa496292a9edf79cf8772c207b19d6362713266f1a6d1d3197ce7cff918a",
+  "58ac27294b231d805ecc882bea00cd00317c9ce9a82dad93c710ad407a76957d",
+  "2a5d62174e84f1866b3152ec74e28a67fa266867bb6adbe118398615caf5b0d4",
+  "34851aed66a9a64f327a3953106478d0253d219973923999c0f7752077d6b99e",
+  "9c42a250c892a9136e58bf78f92df31ebfbfa63501c811130ad5a4920c238446",
+  "262ca76639ecefdb9a0cdb7fbd4b74bbbf4b8c2be39590da36c41fe1a2ec5570",
+  "f926a0efe00a08962b3dc43967b3ecf5dedd12ff13ec79f4a089cef952988747",
+  "481d85bb275ab39cc814e019fabefc27dc9be3d338feb84ac3c16203c210b21a",
+  "a97a9135379ddcf2b443c256a6ee3c99153a28cd194a9e679eed6689898c6224",
+  "007e97d36d532a4e7b0fcff2d3d5046fb4b93fd0c6a5c3af813056966a7400b4",
+  "9c6e7feb3ba92b2f3c0eca740943693bce1ccaa2386068afb97ec8e506f2facd",
+  "54edbceaebf025bd6e34c34c4c3942363ac3b0076e5328322fa71234842abe56",
+  "4471a42042f8ca358dbc4e09705288e42aefd9dc97d286ec9ec4938087b9c88a",
+  "ac57ee207e12115fcd1cb81a30be24b52727caccba7190a95f0311880b7f864f"
+ ],
+ "page_text_len": [
+  2918,
+  3645,
+  2963,
+  2829,
+  3004,
+  2822,
+  3217,
+  3357,
+  2952,
+  3523,
+  3496,
+  3604,
+  3545,
+  3669,
+  2470,
+  1555,
+  2500,
+  2856,
+  3350,
+  3985,
+  3300,
+  1653,
+  1341,
+  1724,
+  748,
+  2895,
+  2959,
+  3130,
+  2212,
+  2328,
+  1403,
+  2082,
+  2359,
+  2678,
+  2798,
+  319,
+  2771,
+  2030,
+  2597,
+  3768,
+  2570,
+  2155,
+  2626,
+  2491,
+  4311,
+  2789,
+  4018,
+  3259,
+  823,
+  3703,
+  3257,
+  2989,
+  3801,
+  2826,
+  798,
+  2562,
+  3110,
+  463,
+  2715,
+  3242,
+  2622,
+  2958,
+  3890,
+  3475,
+  3706,
+  1989,
+  1354,
+  1493,
+  1326,
+  3191,
+  2288,
+  2413,
+  3209,
+  1808,
+  1146,
+  2007,
+  2129,
+  1484,
+  3396,
+  3028,
+  3124,
+  3336,
+  3154,
+  3052,
+  3288,
+  2981
+ ],
+ "page_view_boxes": [
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ]
+ ]
+}

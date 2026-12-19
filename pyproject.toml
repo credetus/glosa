@@ -1,17 +1,19 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
 [project]
 name = "glosa"
-version = "0.1.0"
-description = "Glosa."
+dynamic = ["version"]
+description = "Vectorless, reasoning-based document indexing and chat for OpenAI-compatible LLM servers. Small, local, memory-lean."
 readme = "README.md"
+requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
-authors = [
-    { name = "credetus", email = "dev@credetus.com" }
-]
-requires-python = ">=3.10"
-dependencies = []
+authors = [{ name = "credetus", email = "dev@credetus.com" }]
+keywords = ["rag", "pdf", "document-index", "toc", "llm", "openai-compatible", "agents", "retrieval"]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
@@ -21,76 +23,94 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Text Processing :: Indexing",
     "Typing :: Typed",
+]
+dependencies = [
+    "httpx>=0.27,<1",
+    "pypdfium2>=5.14,<6",
 ]
 
 [project.urls]
 Homepage = "https://github.com/credetus/glosa"
 Repository = "https://github.com/credetus/glosa"
 Issues = "https://github.com/credetus/glosa/issues"
-Changelog = "https://github.com/credetus/glosa/releases"
-
-[build-system]
-requires = ["uv_build>=0.12.19,<0.13.0"]
-build-backend = "uv_build"
+Changelog = "https://github.com/credetus/glosa/blob/main/CHANGELOG.md"
 
 [dependency-groups]
 dev = [
-    "pytest>=9.1.1",
-    "pytest-cov>=7.1.0",
-    "ruff>=0.16.9",
-    "ty>=0.0.84",
-    "uv>=0.12.19",
+    "pytest>=8",
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "build>=1.2",
+    "twine>=6.1",
+    "pip-audit>=2.7",
 ]
 
-# ---------------------------------------------------------------------------
-# Ruff
-# ---------------------------------------------------------------------------
+[tool.hatch.version]
+path = "src/glosa/_version.py"
+
+# Explicit allowlists: the project root holds a secrets file (.env) and caches
+# that must never be packaged.
+[tool.hatch.build.targets.sdist]
+only-include = [
+    "src/glosa",
+    "tests",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "pyproject.toml",
+]
+exclude = [
+    "**/__pycache__",
+    "**/*.pyc",
+    "tests/golden/**",
+    ".env",
+    ".env.*",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/glosa"]
+exclude = ["**/__pycache__", "**/*.pyc"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra -q"
+markers = [
+    "golden: flash parity checks against reference outputs (need the local PDF corpus)",
+    "live: talks to a real OpenAI-compatible server (needs OPENAI_* env vars)",
+    "slow: long-running",
+]
+
 [tool.ruff]
-line-length = 88
+line-length = 100
 target-version = "py310"
 src = ["src", "tests"]
 
 [tool.ruff.lint]
-select = [
-    "E",    # pycodestyle errors
-    "W",    # pycodestyle warnings
-    "F",    # pyflakes
-    "I",    # isort
-    "B",    # flake8-bugbear
-    "UP",   # pyupgrade
-    "SIM",  # flake8-simplify
-    "C4",   # flake8-comprehensions
-    "RUF",  # ruff-specific
-    "PT",   # flake8-pytest-style
+select = ["E", "F", "W", "I", "B", "UP", "S", "PIE", "RUF100"]
+ignore = [
+    "E501",   # long lines are allowed in ported heuristics and prompts
+    "S101",   # assert in tests
+    "S311",   # random for jitter, not crypto
+    "B905",
+    "UP007",
 ]
 
-[tool.ruff.format]
-docstring-code-format = true
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "B"]
+"scripts/**" = ["S"]
+"src/glosa/flash/**" = ["E741", "B007", "B023", "S110", "S112", "UP"]
 
-# ---------------------------------------------------------------------------
-# ty
-# ---------------------------------------------------------------------------
-[tool.ty.environment]
-python-version = "3.10"
+[tool.mypy]
+python_version = "3.10"
+packages = ["glosa"]
+mypy_path = "src"
+ignore_missing_imports = true
+warn_unused_ignores = false
+check_untyped_defs = false
 
-[tool.ty.src]
-include = ["src", "tests"]
-
-# ---------------------------------------------------------------------------
-# Pytest / coverage
-# ---------------------------------------------------------------------------
-[tool.pytest.ini_options]
-minversion = "8.0"
-testpaths = ["tests"]
-addopts = ["-ra", "--strict-markers", "--strict-config", "--import-mode=importlib"]
-xfail_strict = true
-
-[tool.coverage.run]
-source = ["glosa"]
-branch = true
-
-[tool.coverage.report]
-show_missing = true
-skip_covered = false
-exclude_also = ["if TYPE_CHECKING:"]
+[[tool.mypy.overrides]]
+module = "glosa.flash.*"
+ignore_errors = true

@@ -1,0 +1,1649 @@
+{
+ "name": "darkmatter.pdf",
+ "pdf_sha256": "e557c12ee8a9402d158fe184b4d9fb8b899449d3f12156d6cf41f21d466db196",
+ "config": "stock",
+ "reference": "pageindex 0.8.13",
+ "call": "pageindex.flash.main.extract_toc(path, workers=1, use_embedded_toc=...)",
+ "pypdfium2": "5.15.2",
+ "pdfium": "159.0.8149.0@sourcebuild-toolchained",
+ "use_embedded_toc": false,
+ "page_count": 144,
+ "toc_source": "detected",
+ "doc_title": "Particle Dark Matter: Evidence, Candidates and Constraints",
+ "has_abstract_or_references_section": false,
+ "pages_parsed_with_pypdf2": 144,
+ "structure": [
+  {
+   "title": "1 Introduction",
+   "node_id": "0000",
+   "start_index": 4,
+   "end_index": 15,
+   "nodes": [
+    {
+     "title": "1.1 Overview",
+     "node_id": "0001",
+     "start_index": 4,
+     "end_index": 5
+    },
+    {
+     "title": "1.2 Standard Cosmology",
+     "node_id": "0002",
+     "start_index": 5,
+     "end_index": 8
+    },
+    {
+     "title": "1.3 The Standard Model of Particle Physics",
+     "node_id": "0003",
+     "start_index": 8,
+     "end_index": 9
+    },
+    {
+     "title": "1.4 A very brief history of the Universe",
+     "node_id": "0004",
+     "start_index": 9,
+     "end_index": 10
+    },
+    {
+     "title": "1.5 Relic Density",
+     "node_id": "0005",
+     "start_index": 10,
+     "end_index": 14,
+     "nodes": [
+      {
+       "title": "1.5.1 The standard calculation",
+       "node_id": "0006",
+       "start_index": 11,
+       "end_index": 12
+      },
+      {
+       "title": "1.5.2 Including coannihilations",
+       "node_id": "0007",
+       "start_index": 13,
+       "end_index": 14
+      }
+     ]
+    },
+    {
+     "title": "1.6 Links with Physics Beyond the Standard Model",
+     "node_id": "0008",
+     "start_index": 14,
+     "end_index": 15
+    }
+   ]
+  },
+  {
+   "title": "2 Evidence and Distribution",
+   "node_id": "0009",
+   "start_index": 15,
+   "end_index": 31,
+   "nodes": [
+    {
+     "title": "2.1 The Galactic Scale",
+     "node_id": "0010",
+     "start_index": 15,
+     "end_index": 19
+    },
+    {
+     "title": "2.2 The Scale of Galaxy Clusters",
+     "node_id": "0011",
+     "start_index": 19,
+     "end_index": 20
+    },
+    {
+     "title": "2.3 Cosmological Scales",
+     "node_id": "0012",
+     "start_index": 21,
+     "end_index": 23
+    },
+    {
+     "title": "2.4 N-Body Simulations",
+     "node_id": "0013",
+     "start_index": 23,
+     "end_index": 25
+    },
+    {
+     "title": "2.5 The Case of the Milky Way",
+     "node_id": "0014",
+     "start_index": 25,
+     "end_index": 31,
+     "nodes": [
+      {
+       "title": "2.5.1 The Galactic center",
+       "node_id": "0015",
+       "start_index": 26,
+       "end_index": 30
+      },
+      {
+       "title": "2.5.2 The local density",
+       "node_id": "0016",
+       "start_index": 30,
+       "end_index": 31
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "3 Candidates",
+   "node_id": "0017",
+   "start_index": 31,
+   "end_index": 57,
+   "nodes": [
+    {
+     "title": "3.1 The Non-Baryonic Candidate Zoo",
+     "node_id": "0018",
+     "start_index": 31,
+     "end_index": 35
+    },
+    {
+     "title": "3.2 Supersymmetry",
+     "node_id": "0019",
+     "start_index": 36,
+     "end_index": 47,
+     "nodes": [
+      {
+       "title": "3.2.1 Basics of supersymmetry",
+       "node_id": "0020",
+       "start_index": 36,
+       "end_index": 38
+      },
+      {
+       "title": "3.2.2 Minimal supersymmetric Standard Model",
+       "node_id": "0021",
+       "start_index": 38,
+       "end_index": 40
+      },
+      {
+       "title": "3.2.3 The lightest neutralino",
+       "node_id": "0022",
+       "start_index": 41,
+       "end_index": 41
+      },
+      {
+       "title": "3.2.4 Supersymmetric models",
+       "node_id": "0023",
+       "start_index": 42,
+       "end_index": 47,
+       "nodes": [
+        {
+         "title": "mSUGRA",
+         "node_id": "0024",
+         "start_index": 42,
+         "end_index": 47
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "3.3 Extra Dimensions",
+     "node_id": "0025",
+     "start_index": 47,
+     "end_index": 50,
+     "nodes": [
+      {
+       "title": "3.3.1 Universal extra dimensions",
+       "node_id": "0026",
+       "start_index": 48,
+       "end_index": 48
+      },
+      {
+       "title": "3.3.2 The lightest Kaluza–Klein particle",
+       "node_id": "0027",
+       "start_index": 49,
+       "end_index": 50
+      }
+     ]
+    },
+    {
+     "title": "3.4 Superheavy Candidates",
+     "node_id": "0028",
+     "start_index": 51,
+     "end_index": 52
+    },
+    {
+     "title": "3.5 Collider Constraints",
+     "node_id": "0029",
+     "start_index": 52,
+     "end_index": 57,
+     "nodes": [
+      {
+       "title": "3.5.1 Current collider constraints",
+       "node_id": "0030",
+       "start_index": 52,
+       "end_index": 55
+      },
+      {
+       "title": "3.5.2 The reach of future collider experiments",
+       "node_id": "0031",
+       "start_index": 55,
+       "end_index": 57
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "4 Experiments",
+   "node_id": "0032",
+   "start_index": 57,
+   "end_index": 70,
+   "nodes": [
+    {
+     "title": "4.1 Direct Detection Experiments",
+     "node_id": "0033",
+     "start_index": 57,
+     "end_index": 60,
+     "nodes": [
+      {
+       "title": "4.1.1 Scattering classifications",
+       "node_id": "0034",
+       "start_index": 59,
+       "end_index": 59
+      },
+      {
+       "title": "4.1.2 Experimental Efforts",
+       "node_id": "0035",
+       "start_index": 60,
+       "end_index": 60
+      }
+     ]
+    },
+    {
+     "title": "4.2 Gamma-Ray Experiments",
+     "node_id": "0036",
+     "start_index": 60,
+     "end_index": 65,
+     "nodes": [
+      {
+       "title": "4.2.1 Ground-based telescopes",
+       "node_id": "0037",
+       "start_index": 61,
+       "end_index": 64
+      },
+      {
+       "title": "4.2.2 Space-based telescopes",
+       "node_id": "0038",
+       "start_index": 64,
+       "end_index": 65
+      }
+     ]
+    },
+    {
+     "title": "4.3 Neutrino Telescopes",
+     "node_id": "0039",
+     "start_index": 65,
+     "end_index": 68
+    },
+    {
+     "title": "4.4 Positron and Anti-Proton Experiments",
+     "node_id": "0040",
+     "start_index": 68,
+     "end_index": 69
+    },
+    {
+     "title": "4.5 Observations at Radio Wavelengths",
+     "node_id": "0041",
+     "start_index": 69,
+     "end_index": 70
+    }
+   ]
+  },
+  {
+   "title": "5 Direct Detection",
+   "node_id": "0042",
+   "start_index": 70,
+   "end_index": 71
+  },
+  {
+   "title": "6 Indirect Detection",
+   "node_id": "0043",
+   "start_index": 71,
+   "end_index": 102,
+   "nodes": [
+    {
+     "title": "6.1 Gamma-rays and neutrinos from the Galactic center",
+     "node_id": "0044",
+     "start_index": 73,
+     "end_index": 82,
+     "nodes": [
+      {
+       "title": "6.1.1 Prospects for Neutralinos",
+       "node_id": "0045",
+       "start_index": 74,
+       "end_index": 74
+      },
+      {
+       "title": "6.1.2 Prospects for Kaluza-Klein dark matter",
+       "node_id": "0046",
+       "start_index": 74,
+       "end_index": 81
+      },
+      {
+       "title": "6.1.3 The gamma-ray source at the Galactic center",
+       "node_id": "0047",
+       "start_index": 81,
+       "end_index": 81
+      },
+      {
+       "title": "6.1.4 Upper Limit for the Neutrino Flux from the GC",
+       "node_id": "0048",
+       "start_index": 81,
+       "end_index": 82
+      }
+     ]
+    },
+    {
+     "title": "6.2 Synchrotron Radiation from the Galactic Center",
+     "node_id": "0049",
+     "start_index": 82,
+     "end_index": 89
+    },
+    {
+     "title": "6.3 Annihilation Radiation from External or Dwarf Galaxies",
+     "node_id": "0050",
+     "start_index": 89,
+     "end_index": 90
+    },
+    {
+     "title": "6.4 High-Energy Neutrinos from the Sun or Earth",
+     "node_id": "0051",
+     "start_index": 90,
+     "end_index": 95,
+     "nodes": [
+      {
+       "title": "6.4.1 Capture and annihilation in the Sun",
+       "node_id": "0052",
+       "start_index": 90,
+       "end_index": 93
+      },
+      {
+       "title": "6.4.2 Detection of high-energy neutrinos from the Sun",
+       "node_id": "0053",
+       "start_index": 93,
+       "end_index": 95
+      }
+     ]
+    },
+    {
+     "title": "6.5 e + and p from Annihilations in the Galactic Halo",
+     "node_id": "0054",
+     "start_index": 95,
+     "end_index": 99,
+     "nodes": [
+      {
+       "title": "6.5.1 The positron excess",
+       "node_id": "0055",
+       "start_index": 95,
+       "end_index": 98
+      },
+      {
+       "title": "6.5.2 Anti-protons",
+       "node_id": "0056",
+       "start_index": 98,
+       "end_index": 99
+      }
+     ]
+    },
+    {
+     "title": "6.6 The Role of Substructures",
+     "node_id": "0057",
+     "start_index": 99,
+     "end_index": 100
+    },
+    {
+     "title": "6.7 Constraints from Helioseismology",
+     "node_id": "0058",
+     "start_index": 100,
+     "end_index": 101
+    },
+    {
+     "title": "6.8 Constraints on Superheavy Dark Matter",
+     "node_id": "0059",
+     "start_index": 101,
+     "end_index": 102
+    }
+   ]
+  },
+  {
+   "title": "7 Conclusions",
+   "node_id": "0060",
+   "start_index": 102,
+   "end_index": 103
+  },
+  {
+   "title": "8 Acknowledgements",
+   "node_id": "0061",
+   "start_index": 103,
+   "end_index": 103
+  },
+  {
+   "title": "A Neutralino Mass Eigenstates",
+   "node_id": "0062",
+   "start_index": 104,
+   "end_index": 106
+  },
+  {
+   "title": "B Neutralino Annihilation Cross Sections in the Low Velocity Limit",
+   "node_id": "0063",
+   "start_index": 106,
+   "end_index": 116,
+   "nodes": [
+    {
+     "title": "B.1 Annihilation Into Fermions",
+     "node_id": "0064",
+     "start_index": 106,
+     "end_index": 108
+    },
+    {
+     "title": "B.2 Annihilation Into Gauge Bosons",
+     "node_id": "0065",
+     "start_index": 108,
+     "end_index": 110
+    },
+    {
+     "title": "B.3 Annihilation Into Higgs Bosons",
+     "node_id": "0066",
+     "start_index": 110,
+     "end_index": 112
+    },
+    {
+     "title": "B.4 Annihilation Into Photons",
+     "node_id": "0067",
+     "start_index": 112,
+     "end_index": 116
+    }
+   ]
+  },
+  {
+   "title": "C Elastic Scattering Processes",
+   "node_id": "0068",
+   "start_index": 116,
+   "end_index": 144,
+   "nodes": [
+    {
+     "title": "C.1 Scalar Interactions",
+     "node_id": "0069",
+     "start_index": 116,
+     "end_index": 119
+    },
+    {
+     "title": "C.2 Axial-Vector Interactions",
+     "node_id": "0070",
+     "start_index": 119,
+     "end_index": 120
+    },
+    {
+     "title": "C.3 Vector Interactions",
+     "node_id": "0071",
+     "start_index": 120,
+     "end_index": 121
+    },
+    {
+     "title": "References",
+     "node_id": "0072",
+     "start_index": 121,
+     "end_index": 144
+    }
+   ]
+  }
+ ],
+ "page_text_sha256": [
+  "adbbf140c8c51a5ce88bc09739b0a8b8ccd74924d5d8c8dd72d153927070abb0",
+  "f0a9dc875c6978a9a69a31868b9e43d543464933b280d977832c4d7d63bd6527",
+  "f60e1ce2f056a19c263c4b2ce9f567e506f89609b8adfa0fb1f2af82671502bf",
+  "60420524f0c014e574b6745abf07960a90e08ea90571a6db75c4ae447789b568",
+  "a0b0c9a7f56106564277f14d9cf92dec186288b021aa53b926938c353d7ede90",
+  "ea5debecc3764f9d501c6050829a01d47df0022567f75b46bd7c1704b1770fda",
+  "feddf5b3834f33f6a48e254267af31c1f7ddcec52a652dcfcb7eff40ed9db3fc",
+  "1d0bc6a7b67bc9a2dd5e75ec486d9491b038fe0a212322a660474e4d25e13c78",
+  "0515b4747b2c8e8fa136d6c343bf587cc215efd198f20f649ff6f1f2c476ec58",
+  "4660ea3bf99d51071fc941f6f76b0a1fa20c190c1264b10644ae8aa964d52d73",
+  "1859b01ca627330f3ada2c5f76785ea7ed0d440893148b44a6b1810f93ebbd84",
+  "016ffc68a5c8ad50aaea900d17ec00d03830eda242e1153b441571cc323cd3b3",
+  "960edef4058d7da1169bbced7b2f247092769bf40a1af1c66cdfe63f08b3264f",
+  "62e4c40d20a7c0db5b47c2cb90b2ac781665d56532ad0373ceff32f3256ae20f",
+  "7edd18848e230109297618e8225d0d10033a6975225467d65992f7ff38259f6d",
+  "bc4a71c3f81884753882af99658e1d0dc8cfee38541035d52399e394d040b5a9",
+  "747d2fb2366812a249a406517d20c397fd42671ad92ce8b2e2482124fbdabfc8",
+  "332ef64ace2dbda5995594642090c9e71247502353f278c97c7f0e5a1c770ac0",
+  "94023b1ae5e60df205dd8d38de52d01efcb1859dc869a1157f24147e3166bfb1",
+  "a6537749e41c986ec4392186be5bba806977f72067a2257cf8d059d598c65db3",
+  "f9ab1c33fb96dbeb6faccc8b4ce8559f4618a127405e3641cdc87922c5bc8e19",
+  "0398aec09bdfdcaf0024a8eab37d2888a9d48a0dddfd92984752b9c2b2207e91",
+  "411a6611fef9e5b2a0da7cbc828f10d34e4615727dcfa8b5f6a1b11074f5aadc",
+  "92dcd087dfe0f2ff2c4b96e4d78ad3147bcd55c2868309f4dbab68327545ff27",
+  "af9c2f306bb43a40680a688a45269375d80dd654ed15d77b8d26fc5b33e2a617",
+  "aedee3183977ed53fc439cf37a726a637f97f7b63270d6e8441b9875f6be2353",
+  "229f2a3160540b20017dc31457aad0ed8c9af8a52dda3b18c2c20943217c7689",
+  "195c64d5ab2d1c94d8f13d971a3e7c70f5b2be733aee9bc1e9131221fb27ce93",
+  "9056180de0384a86020045ed80b3c8faf1da7382e488462a5a6f7144cb698d37",
+  "6b3188c1cf6d423f643d5816c30339f50e6bf7b5ddcf0f984597dd6965be511d",
+  "1044571bd6fc60f478cda5b7f9094c0fa71ae7a7335690d575328eea8ef607fe",
+  "6610c4066a64435cec4a11a037ff887fdaac1af9dbddceeb55ed452c20f8428a",
+  "ed03079fb26f1bfd7baeb7de4d58aa831299ce677eb6b535f832ad95ece8eb56",
+  "a9c4f4cd8c7fefed938bca20805e6d9ac2a7ea4c76a3822af6e79e11575750f1",
+  "62fa5023203ce7ad5f57fbc4f2a4578f21cae7f4ed83296a817dfd194e51f7a7",
+  "99dee94581c52d496c321dc1046d6a61c73fa72b16f6b0e477ceb8c3f7c730ed",
+  "7d443632d218d9cdcb0913b124db0dc8ef5759c415e9856a2f5a65faee194c4d",
+  "8c810b432b40681e3ebfc2574d87be7f4632c49ec33c212e5ab4633d240e1b17",
+  "2e4fe14a9fbe48a4103be2159371185c83fe04861e10dbedf84e335e81b86229",
+  "b04de1f65d17f743f1da5fca96723e4a5c110d0fad4fe384dd688667274b6187",
+  "5c051f52f0f0f2efdcb81e122988834ff57d22041e25e952dc88a8fa46d54661",
+  "d64ea7ef8bd5e296bf177a51a3d5ec4a1fbe1035839c27586637994adace0e3e",
+  "445a8b4b10928e320796dff3d87e32b647930cff5c6eb5effe8b11ce9a601678",
+  "08085c044c471b55e271f7089f6851eeb1c5d2a688aa336b3a52a7f1b3339a9e",
+  "dbf55693e0831bef951cacf493306aef576954bcf03d15a2c09ef6a769bd9553",
+  "dc1eadded0745a1740258d11e742dd07f6821527640574bc95352db84be29406",
+  "6e0e663bf640469635cd4161c9994bb2ac50764595dd6a1269206ed81717e002",
+  "b6226e487e81ea2c7053834367b0da8c53396364120cb35f31d8dd34577dbb53",
+  "9b0d8a502c31cc1d1c26479d1f1c6d8852cc9e608afed5cfb59d5b616fb8c22e",
+  "88d069d0c824180f72745432375a19696589bc550483236542edc750d2b22c4f",
+  "39f4d37b1a7b31d79682fb065094499ceccb0d4d1c00170ec6830094d697bc71",
+  "d998a246efdc8ff50c6696cc6f32898a9ec838dc063f6c93972ae908e0d47e1d",
+  "cd3296c64b4545fa4b879a48c77a0110e1620097b38ab10996ca12c397e3234a",
+  "438f6987eb98097f7d6ea3c5e92fd1497a31f65aa8a465bb9b6afbe5d37ae570",
+  "36112a426b4c14d69e029c6cdd22fca726628a936a1e5b5ae8c79baef857e682",
+  "0986fedf2e6555190300038154a97cf654e1356249f8c8d446e299d64e90081d",
+  "0b4622e06b59a728f4ff58d26a9d0f9329f3ae01d49aaf4900acc243067d16d8",
+  "7bc7b04e00d2b8c4856fbce1b203c4f0f5a2a3136af5a41687ce65a449e3fc8a",
+  "e4972127fd60cbe418d745efb7dba185f0a1bd419660178731621b52b21f0b33",
+  "2add5367f0e5c34879d7b9052cb010a6240fb00e875e2f468106b42244fce25d",
+  "fe5df2202998e7650d897d4b136eaa7a8e677c40e9f9556b0f244102e5f28335",
+  "6c78bcc74ba721fe269ca9ebbe80c0b3e3ec6ebc0b04660c44afb25adb0cc51d",
+  "a736c7e3dc3224201944754fbe043d4c69bc82cd0f104a2ec6addb161b15fa79",
+  "10f3bde730ca46806f902ae4cc5a20ed09fbe73fa139a9820caf94c2ac292779",
+  "dac988094b05937bd7ae9a44663576c6e392783114f0681104ccf525060db969",
+  "91a45e82bdc6b73e8d6201c0325b52088e0cd1d6b6c9b4a31a2a696663174f49",
+  "069d8feafdf69acbc5fd0fabf83896b8d74a6735de133a1042125e36828b6d37",
+  "9fb68d70a0e6e12640a80d58314b9bcbbd4126ce7de3c424e15669fc12ec7aad",
+  "5f86b0e370617166072299d616863b2b4bf072bbb27024b826988d770f68a154",
+  "d73ce2d4ad948b2f79af8b2091eae96aea0f5bba7abf914395d61331cf41d3ed",
+  "9bf9deb777e61148e62ff39c407b49b773604a22348b41b53e5fe93a8096c813",
+  "334d83d6719014b16ea40489d23e1dbe006e67a17fa7c6d918cf9de1abf42b49",
+  "fd69900696338df42fcc8e74cdd55d09470340fa880d578767ea202746dc3548",
+  "fa214852559e408df88ec46408d8218155342209307194452b93c294d7e5e9ab",
+  "5bb93c0e0beed3e81c34b42713fef9542b6ade6ee089a445de25e28b079570fa",
+  "19650aaeff24cc05214942b107e1e815c1c7a0ba7113c94d0eb630a3d93513d1",
+  "db49db4e203809d82f9e55e62d4191fdba44e87875e316e2713fcc1baf02e664",
+  "500a0ee91872d2d74ba5d7d48d9aa6989209ef027ebfdd0c08234236ea7979e4",
+  "d417e66b41daa8208fb47271ffa200973a1736830ae24ec235d71531d081ae9d",
+  "df770d99dccb94b52fae74f510768016a4e7567aac4ae3c436486514ab6e341b",
+  "c209fbc51ffe06531482e150b70752fb26b387e1fdde521f60b05836158e4f29",
+  "6f574398af79214500911b6788b4f8c604dd2e51632f6725731e9b44c35ddfa5",
+  "131f188dd627f8562ecdf339a512211e2505f5b68548e19063b908770fd72ca6",
+  "55eb8494d5a9dcb299d2668f1f0ea7b4bbd5e5d91f577a14297a3da476087f9e",
+  "453a15646ce688bc1283727afab68b38ce07614648746f6096a06c98a3a217bd",
+  "2b15e60a89664da58a552c5c456861785ee109f0517d4a38ff1fd155c10ad583",
+  "3367a942d58a404fcb6120a7a8a6f03a0d815cba9fa80dc25d45e7b339db654f",
+  "f3f0acfb630115a78604f764f1f1e093a8ebd559e3bae769a50a70946ae48499",
+  "9088acba0677692d0f1fd1e1bb3f8e42162ef91497f8f9c3330b01ee7a3370d7",
+  "f03b3f767e65b5200b686b6dbd3d1863e1e78fe241414c770c312523c8f8b1f0",
+  "d7d929e3ea0f8c61af0a674798ac989692f07b08468bdfd761ff864e3a27fbde",
+  "274ffaff65a3cb150e8e027eda95919ff473dbc3d3407e0e1dcebac286e669e2",
+  "951e49e40ac5fed79abc5335e00bb6d28eff6f95a86fb5eb34c473cb09dd94fe",
+  "964bcc74c7d71cc8e28e3fd44b6ca56a462d2d2aab48ee5a400f19b12ee96b6a",
+  "bb6563e92c711bff98465cefd19d62952f1b6490ede464806f27b808bbb14cdf",
+  "53efdc126b592cb401ec7e5f908d2fc46e850a5c48326514469d2fa4df1740f2",
+  "96d0b2260ff772356395957062830d30b0d60e18c2454a96258936929ef59ee9",
+  "f4cb24a4467a6c2d8001bc3da10b3e0bb2907dd6be4063b768329af00dc40379",
+  "c75f1017c44c13cd3e7a16a1066c1963e57d3de8831d067be4aebae0128e8a13",
+  "687470f1c1572f422db47ad1e724a925a334fdfd5f466baa11f02405fb50c74f",
+  "e1ea9897ec3ee9531f9d2756243fc7d235461dc0a1d89b754aee2ecd7e6d8c49",
+  "a15e0a0d1eb2a3224ba988bc7108b66e899b28a96e31da7c04b46232393d1bad",
+  "67b941c34f86963c2d4b9cd7f2eb15b92813197793d15852868a989c25b069b1",
+  "68b16213fa98de8879c2adb118d179fec88a862cdb7f38ad44fd074eccb6c427",
+  "a37dce072d3d713d5ddb23f46f164b8705e15ec7a5f58162c5b1b6b1ef2e0a87",
+  "36e1a8829bdfc9830bc9d2f8e794e5a2e7e93e9b98660e3e9b2386b2f6b76773",
+  "a63894eea87f1e8aabf8df663503b21081c3decc8d1cd6ff91618988ae6b6fcb",
+  "b5b49e1e9e686ca8ba1e2b2b5d8ca74ae94a666000f740eb5f6e3e43c49efb1b",
+  "274eb22ce6d114c015bdc670b844b93617110111541f44d551bed47059dd0cbc",
+  "353557d70d6aeed2fe81186b1bac3b1016445b97ff5cd3b415e2a1324388e258",
+  "995eda73d5d39cdbb7ad075dd4b3c7b1368ae47f639bbc362f3765c2cecf8881",
+  "3e7ea86b44f00367276849b9e56366dfbb20e7eb58dfe650f1c7be1fc6dfcbbf",
+  "bbec4c45704fa7a4ba9d5cf80945f20c85fe532fa9d911022d20fd1b0271395d",
+  "69bcdb20728c0ae654490dc5408d5f041686729429ac6a2058972034ed450a08",
+  "f01aa52a1d34f0e60a29fcaa8fd62c481d0e241ce97c57ea460e9cb042735a73",
+  "4f2642a92c9ad34269e61a572e0c15073d4819ced24fcd2bfd15c9aca56e4894",
+  "c4fe883f335b9f95034e6c3046ed4c4579d96a53b6c7fa8de89e0db61f4b71ad",
+  "284b72e7741011523ba6b09f2a78ead5a86acdd4f068f5941487737501b38e95",
+  "537fe92ce8bc19eaff92716579447512dc485cb840d73c75ba2721f3310a901e",
+  "5c571ef458a4746369bf95dafc73c5656d625bd05d96181f1c445e75a402d7e2",
+  "fd8db9a2e704c6f7373da847b65503d9e21b1f16236fc02ae3d1a4cbc86ee6b9",
+  "c1a019552d153ac22bd3f002cc196d65c75ea73ca88fe8641ea818857758d979",
+  "2ee87d124e1c17da7d13424e874ff63719eb6189874d05829672139059e66278",
+  "1333c94d0989d0009fb35f1dcc2e4e283308ecc031176b196813a3d332a936bb",
+  "35090727065e7f1dc068c2309c42b6144fc4a15b2cd72bafccd516ff61be1e71",
+  "e84ebed26c5d8309b78838dc7061bc4a3636b8fc9957231cfbfc91636cf2cc40",
+  "5d9a22ed27dcc92e115ac3f50bb36ed22a28efe2525c286b3362091aa1fe2689",
+  "d4f7cd377bded3ada4125391b4188dec88673e4b6e02b2962226d130dcd74a69",
+  "fb2ffc2dc21900914226801af671cb275f2ca7ba0f87e27a2d70ffb1b4c85e94",
+  "4459792cfd736a6dd5f663365ed97f42fe8204f01a5e173442680d543f5a460c",
+  "512fd4ad6d0b9552c35abadc11ecb80186f402691b2e4c4f54e2e36b83d41d1d",
+  "ead8f6c06f5d37e0a5b2157ba505b6da65f2a238eef68b14edd8cbc4582d4681",
+  "d258a870f7797ee1df982032d5e1223f4817c0fa5327be185f06b71e5da85352",
+  "f5c9a1006c479f6da0acd82deb3d57494d02ef0c6630588bf3be4bd40855b1bf",
+  "23c17e71bc38a36927a3c0c9465b5c6cf5535da354c5edc47ebdc1cd327cfd3f",
+  "d0047fd97528f7de364ea9c95d0b605d6c711b57c800f8e4a4c50de1a3e44380",
+  "0b650ec442d415e7a60a89f24263a792505a5587b0353b048bec3a6b571cbfff",
+  "f378d0da6e2bec0fbaf02505674ff37d4f350604b5e34a9e2e315c58d6c86f53",
+  "0f5f126d9f9ec704251eaab4e3e22ae35abde5f001930eaba35079137be9a7b8",
+  "6ade478b3d87bbdc95e5948d6b46655081a44e783ac884a42110c322a5e5190c",
+  "c3db44f72379609f92acabcd481875d7e0eb16dd89b03055d94ded68f8b59e78",
+  "4c3f87e856537262db6be4b8ba0a24393e476309b5c5f24303a473b01f281958",
+  "d641941a70c83be9483cc7f14f8d5cd7ede327284b2d664dfb70decc3c5c6857",
+  "302e9ebfea159da9b8c6c73c9435972677162d34ec9d63dff988d898c55cc021"
+ ],
+ "page_text_len": [
+  831,
+  2813,
+  1917,
+  3137,
+  2867,
+  2969,
+  1537,
+  1950,
+  2485,
+  899,
+  1604,
+  2127,
+  1691,
+  2527,
+  2676,
+  1825,
+  2198,
+  2937,
+  1179,
+  2717,
+  2565,
+  116,
+  1338,
+  2560,
+  3056,
+  3306,
+  1770,
+  2105,
+  540,
+  2789,
+  1501,
+  2753,
+  2459,
+  2635,
+  2756,
+  2866,
+  2192,
+  2097,
+  1923,
+  2171,
+  2463,
+  1988,
+  1272,
+  1831,
+  2836,
+  2658,
+  3120,
+  2704,
+  3001,
+  1557,
+  2945,
+  2703,
+  2506,
+  2690,
+  2661,
+  1114,
+  2075,
+  1070,
+  2492,
+  2737,
+  2198,
+  1706,
+  943,
+  919,
+  2681,
+  2152,
+  164,
+  3135,
+  1780,
+  2397,
+  3162,
+  1664,
+  2874,
+  2269,
+  506,
+  265,
+  1550,
+  336,
+  236,
+  1514,
+  2991,
+  2894,
+  1492,
+  1965,
+  1677,
+  2374,
+  2295,
+  2494,
+  1972,
+  2398,
+  2145,
+  3253,
+  3251,
+  539,
+  1907,
+  1870,
+  1586,
+  2885,
+  2177,
+  3212,
+  2003,
+  3066,
+  2737,
+  1658,
+  1001,
+  1727,
+  1220,
+  2372,
+  1166,
+  1524,
+  1359,
+  1652,
+  472,
+  498,
+  519,
+  1491,
+  1277,
+  1961,
+  1927,
+  1740,
+  2166,
+  2132,
+  2063,
+  2158,
+  1985,
+  2038,
+  2016,
+  1999,
+  2047,
+  1981,
+  2101,
+  2069,
+  1934,
+  1891,
+  1931,
+  2158,
+  1903,
+  2013,
+  1889,
+  1852,
+  1985,
+  1929,
+  1951,
+  242
+ ],
+ "page_view_boxes": [
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ]
+ ]
+}

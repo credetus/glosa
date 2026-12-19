@@ -1,0 +1,1487 @@
+{
+ "name": "fontspec.pdf",
+ "pdf_sha256": "bee494a5a8a27a6fd96bb35aea887003bf81cf3dcae8142ade6e8efd1b5b5782",
+ "config": "patched",
+ "reference": "pageindex 0.8.13",
+ "call": "pageindex.flash.main.extract_toc(path, workers=1, use_embedded_toc=...)",
+ "pypdfium2": "5.15.2",
+ "pdfium": "159.0.8149.0@sourcebuild-toolchained",
+ "use_embedded_toc": true,
+ "page_count": 68,
+ "toc_source": "bookmarks",
+ "doc_title": "The fontspec package Font selection for X EL A T E X and LuaL A T E X",
+ "has_abstract_or_references_section": false,
+ "pages_parsed_with_pypdf2": 0,
+ "structure": [
+  {
+   "title": "I Getting started",
+   "node_id": "0000",
+   "start_index": 5,
+   "end_index": 8,
+   "nodes": [
+    {
+     "title": "1 History",
+     "node_id": "0001",
+     "start_index": 5,
+     "end_index": 5
+    },
+    {
+     "title": "2 Introduction",
+     "node_id": "0002",
+     "start_index": 5,
+     "end_index": 6,
+     "nodes": [
+      {
+       "title": "2.1 Acknowledgements",
+       "node_id": "0003",
+       "start_index": 5,
+       "end_index": 6,
+       "nodes": [
+        {
+         "title": "Part I",
+         "node_id": "0004",
+         "start_index": 5,
+         "end_index": 5
+        },
+        {
+         "title": "Getting started",
+         "node_id": "0005",
+         "start_index": 5,
+         "end_index": 5
+        },
+        {
+         "title": "1 History",
+         "node_id": "0006",
+         "start_index": 5,
+         "end_index": 5
+        },
+        {
+         "title": "2 Introduction",
+         "node_id": "0007",
+         "start_index": 5,
+         "end_index": 6,
+         "nodes": [
+          {
+           "title": "2.1 Acknowledgements",
+           "node_id": "0008",
+           "start_index": 5,
+           "end_index": 6
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "3 Package loading and options",
+     "node_id": "0009",
+     "start_index": 6,
+     "end_index": 7,
+     "nodes": [
+      {
+       "title": "3.1 Font encodings",
+       "node_id": "0010",
+       "start_index": 6,
+       "end_index": 6
+      },
+      {
+       "title": "3.2 Maths fonts adjustments",
+       "node_id": "0011",
+       "start_index": 6,
+       "end_index": 6
+      },
+      {
+       "title": "3.3 Configuration",
+       "node_id": "0012",
+       "start_index": 6,
+       "end_index": 7,
+       "nodes": [
+        {
+         "title": "3 Package loading and options",
+         "node_id": "0013",
+         "start_index": 6,
+         "end_index": 6
+        },
+        {
+         "title": "3.1 Font encodings",
+         "node_id": "0014",
+         "start_index": 6,
+         "end_index": 6
+        },
+        {
+         "title": "3.2 Maths fonts adjustments",
+         "node_id": "0015",
+         "start_index": 6,
+         "end_index": 7
+        }
+       ]
+      },
+      {
+       "title": "3.4 Warnings",
+       "node_id": "0016",
+       "start_index": 7,
+       "end_index": 7
+      }
+     ]
+    },
+    {
+     "title": "4 Interaction with LaTeX2ε and other packages",
+     "node_id": "0017",
+     "start_index": 7,
+     "end_index": 8,
+     "nodes": [
+      {
+       "title": "4.1 Commands for old-style and lining numbers",
+       "node_id": "0018",
+       "start_index": 7,
+       "end_index": 7
+      },
+      {
+       "title": "4.2 Italic small caps",
+       "node_id": "0019",
+       "start_index": 7,
+       "end_index": 7
+      },
+      {
+       "title": "4.3 Emphasis and nested emphasis",
+       "node_id": "0020",
+       "start_index": 7,
+       "end_index": 7
+      },
+      {
+       "title": "4.4 Strong emphasis",
+       "node_id": "0021",
+       "start_index": 7,
+       "end_index": 8,
+       "nodes": [
+        {
+         "title": "3.4 Warnings",
+         "node_id": "0022",
+         "start_index": 7,
+         "end_index": 7
+        },
+        {
+         "title": "4 Interaction with L A T E X 2 ε and other packages",
+         "node_id": "0023",
+         "start_index": 7,
+         "end_index": 8,
+         "nodes": [
+          {
+           "title": "4.1 Commands for old-style and lining numbers",
+           "node_id": "0024",
+           "start_index": 7,
+           "end_index": 7
+          },
+          {
+           "title": "4.2 Italic small caps",
+           "node_id": "0025",
+           "start_index": 7,
+           "end_index": 7
+          },
+          {
+           "title": "4.3 Emphasis and nested emphasis",
+           "node_id": "0026",
+           "start_index": 7,
+           "end_index": 7
+          },
+          {
+           "title": "4.4 Strong emphasis",
+           "node_id": "0027",
+           "start_index": 7,
+           "end_index": 8
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "II General font selection",
+   "node_id": "0028",
+   "start_index": 8,
+   "end_index": 20,
+   "nodes": [
+    {
+     "title": "1 Main commands",
+     "node_id": "0029",
+     "start_index": 8,
+     "end_index": 9,
+     "nodes": [
+      {
+       "title": "General font selection",
+       "node_id": "0030",
+       "start_index": 8,
+       "end_index": 9
+      }
+     ]
+    },
+    {
+     "title": "2 Font selection",
+     "node_id": "0031",
+     "start_index": 9,
+     "end_index": 13,
+     "nodes": [
+      {
+       "title": "2.1 By font name",
+       "node_id": "0032",
+       "start_index": 9,
+       "end_index": 10
+      },
+      {
+       "title": "2.2 By file name",
+       "node_id": "0033",
+       "start_index": 10,
+       "end_index": 11
+      },
+      {
+       "title": "2.3 By custom file name using a .fontspec file",
+       "node_id": "0034",
+       "start_index": 11,
+       "end_index": 12
+      },
+      {
+       "title": "2.4 Querying whether a font `exists'",
+       "node_id": "0035",
+       "start_index": 12,
+       "end_index": 13
+      }
+     ]
+    },
+    {
+     "title": "3 Commands to select font families",
+     "node_id": "0036",
+     "start_index": 13,
+     "end_index": 13
+    },
+    {
+     "title": "4 Commands to select single font faces",
+     "node_id": "0037",
+     "start_index": 13,
+     "end_index": 18,
+     "nodes": [
+      {
+       "title": "4.1 More control over font shape selection",
+       "node_id": "0038",
+       "start_index": 14,
+       "end_index": 16,
+       "nodes": [
+        {
+         "title": "4.1.1 Small caps shapes",
+         "node_id": "0039",
+         "start_index": 14,
+         "end_index": 15
+        },
+        {
+         "title": "4.1.2 Slanted font shapes",
+         "node_id": "0040",
+         "start_index": 15,
+         "end_index": 15
+        },
+        {
+         "title": "4.1.3 Swash font shapes",
+         "node_id": "0041",
+         "start_index": 15,
+         "end_index": 16
+        }
+       ]
+      },
+      {
+       "title": "4.2 Specifically choosing the nfss family",
+       "node_id": "0042",
+       "start_index": 16,
+       "end_index": 16
+      },
+      {
+       "title": "4.3 Choosing additional nfss font faces",
+       "node_id": "0043",
+       "start_index": 16,
+       "end_index": 18,
+       "nodes": [
+        {
+         "title": "4.2 Specifically choosing the NFSS family",
+         "node_id": "0044",
+         "start_index": 16,
+         "end_index": 17
+        },
+        {
+         "title": "4.3.1 An example for \\strong",
+         "node_id": "0045",
+         "start_index": 17,
+         "end_index": 18
+        }
+       ]
+      },
+      {
+       "title": "4.4 Math(s) fonts",
+       "node_id": "0046",
+       "start_index": 18,
+       "end_index": 18
+      }
+     ]
+    },
+    {
+     "title": "5 Miscellaneous font selecting details",
+     "node_id": "0047",
+     "start_index": 18,
+     "end_index": 20,
+     "nodes": [
+      {
+       "title": "4.4 Math(s) fonts",
+       "node_id": "0048",
+       "start_index": 18,
+       "end_index": 20
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "III Selecting font features",
+   "node_id": "0049",
+   "start_index": 20,
+   "end_index": 34,
+   "nodes": [
+    {
+     "title": "1 Default settings",
+     "node_id": "0050",
+     "start_index": 20,
+     "end_index": 21,
+     "nodes": [
+      {
+       "title": "Part III",
+       "node_id": "0051",
+       "start_index": 20,
+       "end_index": 21
+      }
+     ]
+    },
+    {
+     "title": "2 Working with the currently selected features",
+     "node_id": "0052",
+     "start_index": 21,
+     "end_index": 22,
+     "nodes": [
+      {
+       "title": "2.1 Priority of feature selection",
+       "node_id": "0053",
+       "start_index": 22,
+       "end_index": 22
+      }
+     ]
+    },
+    {
+     "title": "3 Different features for different font shapes",
+     "node_id": "0054",
+     "start_index": 22,
+     "end_index": 24
+    },
+    {
+     "title": "4 Selecting fonts from TrueType Collections (TTC files)",
+     "node_id": "0055",
+     "start_index": 24,
+     "end_index": 24
+    },
+    {
+     "title": "5 Different features for different font sizes",
+     "node_id": "0056",
+     "start_index": 24,
+     "end_index": 25,
+     "nodes": [
+      {
+       "title": "4 Selecting fonts from TrueType Collections (TTC files)",
+       "node_id": "0057",
+       "start_index": 24,
+       "end_index": 25
+      }
+     ]
+    },
+    {
+     "title": "6 Font independent options",
+     "node_id": "0058",
+     "start_index": 25,
+     "end_index": 32,
+     "nodes": [
+      {
+       "title": "6.1 Colour",
+       "node_id": "0059",
+       "start_index": 26,
+       "end_index": 27
+      },
+      {
+       "title": "6.2 Scale",
+       "node_id": "0060",
+       "start_index": 27,
+       "end_index": 28,
+       "nodes": [
+        {
+         "title": "6.1.1 Color models",
+         "node_id": "0061",
+         "start_index": 27,
+         "end_index": 27
+        },
+        {
+         "title": "6.1.2 Spot colors",
+         "node_id": "0062",
+         "start_index": 27,
+         "end_index": 28
+        }
+       ]
+      },
+      {
+       "title": "6.3 Interword space",
+       "node_id": "0063",
+       "start_index": 28,
+       "end_index": 28
+      },
+      {
+       "title": "6.4 Post-punctuation space",
+       "node_id": "0064",
+       "start_index": 28,
+       "end_index": 28
+      },
+      {
+       "title": "6.5 The hyphenation character",
+       "node_id": "0065",
+       "start_index": 28,
+       "end_index": 30,
+       "nodes": [
+        {
+         "title": "6.3 Interword space",
+         "node_id": "0066",
+         "start_index": 28,
+         "end_index": 28
+        },
+        {
+         "title": "6.4 Post-punctuation space",
+         "node_id": "0067",
+         "start_index": 28,
+         "end_index": 30
+        }
+       ]
+      },
+      {
+       "title": "6.6 Optical font sizes",
+       "node_id": "0068",
+       "start_index": 30,
+       "end_index": 30
+      },
+      {
+       "title": "6.7 Font transformations",
+       "node_id": "0069",
+       "start_index": 30,
+       "end_index": 31,
+       "nodes": [
+        {
+         "title": "6.6 Optical font sizes",
+         "node_id": "0070",
+         "start_index": 30,
+         "end_index": 31
+        }
+       ]
+      },
+      {
+       "title": "6.8 Letter spacing",
+       "node_id": "0071",
+       "start_index": 31,
+       "end_index": 32
+      }
+     ]
+    },
+    {
+     "title": "7 Variable fonts",
+     "node_id": "0072",
+     "start_index": 32,
+     "end_index": 34,
+     "nodes": [
+      {
+       "title": "7.1 Optical font sizes",
+       "node_id": "0073",
+       "start_index": 32,
+       "end_index": 32
+      },
+      {
+       "title": "7.2 Weight",
+       "node_id": "0074",
+       "start_index": 32,
+       "end_index": 33,
+       "nodes": [
+        {
+         "title": "7 Variable fonts",
+         "node_id": "0075",
+         "start_index": 32,
+         "end_index": 32
+        },
+        {
+         "title": "7.1 Optical font sizes",
+         "node_id": "0076",
+         "start_index": 32,
+         "end_index": 33
+        }
+       ]
+      },
+      {
+       "title": "7.3 Width",
+       "node_id": "0077",
+       "start_index": 33,
+       "end_index": 33
+      },
+      {
+       "title": "7.4 Slant",
+       "node_id": "0078",
+       "start_index": 33,
+       "end_index": 33
+      },
+      {
+       "title": "7.5 Other axes",
+       "node_id": "0079",
+       "start_index": 33,
+       "end_index": 33
+      },
+      {
+       "title": "7.6 Instances",
+       "node_id": "0080",
+       "start_index": 33,
+       "end_index": 34,
+       "nodes": [
+        {
+         "title": "7.3 Width",
+         "node_id": "0081",
+         "start_index": 33,
+         "end_index": 33
+        },
+        {
+         "title": "7.4 Slant",
+         "node_id": "0082",
+         "start_index": 33,
+         "end_index": 33
+        },
+        {
+         "title": "7.5 Other axes",
+         "node_id": "0083",
+         "start_index": 33,
+         "end_index": 34
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "IV OpenType",
+   "node_id": "0084",
+   "start_index": 34,
+   "end_index": 52,
+   "nodes": [
+    {
+     "title": "1 Introduction",
+     "node_id": "0085",
+     "start_index": 34,
+     "end_index": 36,
+     "nodes": [
+      {
+       "title": "1.1 How to select font features",
+       "node_id": "0086",
+       "start_index": 34,
+       "end_index": 35,
+       "nodes": [
+        {
+         "title": "OpenType",
+         "node_id": "0087",
+         "start_index": 34,
+         "end_index": 35
+        }
+       ]
+      },
+      {
+       "title": "1.2 How do I know what font features are supported by my fonts?",
+       "node_id": "0088",
+       "start_index": 35,
+       "end_index": 36
+      }
+     ]
+    },
+    {
+     "title": "2 OpenType scripts and languages",
+     "node_id": "0089",
+     "start_index": 36,
+     "end_index": 36,
+     "nodes": [
+      {
+       "title": "2.1 Script and Language examples",
+       "node_id": "0090",
+       "start_index": 36,
+       "end_index": 36
+      }
+     ]
+    },
+    {
+     "title": "3 OpenType font features",
+     "node_id": "0091",
+     "start_index": 36,
+     "end_index": 52,
+     "nodes": [
+      {
+       "title": "3.1 Tag-based features",
+       "node_id": "0092",
+       "start_index": 39,
+       "end_index": 48
+      },
+      {
+       "title": "3.2 CJK features",
+       "node_id": "0093",
+       "start_index": 48,
+       "end_index": 52
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "V Commands for accents and symbols (`encodings')",
+   "node_id": "0094",
+   "start_index": 52,
+   "end_index": 56,
+   "nodes": [
+    {
+     "title": "1 A new Unicode-based encoding from scratch",
+     "node_id": "0095",
+     "start_index": 52,
+     "end_index": 53,
+     "nodes": [
+      {
+       "title": "Commands for accents and symbols (‘encodings’)",
+       "node_id": "0096",
+       "start_index": 52,
+       "end_index": 53,
+       "nodes": [
+        {
+         "title": "The functionality described in this section is experimental.",
+         "node_id": "0097",
+         "start_index": 52,
+         "end_index": 53
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "2 Adjusting a pre-existing encoding",
+     "node_id": "0098",
+     "start_index": 53,
+     "end_index": 55
+    },
+    {
+     "title": "3 Summary of commands",
+     "node_id": "0099",
+     "start_index": 55,
+     "end_index": 56
+    }
+   ]
+  },
+  {
+   "title": "VI LuaTeX-only font features",
+   "node_id": "0100",
+   "start_index": 56,
+   "end_index": 58,
+   "nodes": [
+    {
+     "title": "1 Different font technologies and shapers",
+     "node_id": "0101",
+     "start_index": 56,
+     "end_index": 56
+    },
+    {
+     "title": "2 Custom font features",
+     "node_id": "0102",
+     "start_index": 56,
+     "end_index": 58,
+     "nodes": [
+      {
+       "title": "1 Different font technologies and shapers",
+       "node_id": "0103",
+       "start_index": 56,
+       "end_index": 58
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "VII Fonts and features with XeTeX",
+   "node_id": "0104",
+   "start_index": 58,
+   "end_index": 63,
+   "nodes": [
+    {
+     "title": "1 XeTeX-only font features",
+     "node_id": "0105",
+     "start_index": 58,
+     "end_index": 59,
+     "nodes": [
+      {
+       "title": "1.1 Mapping",
+       "node_id": "0106",
+       "start_index": 58,
+       "end_index": 58
+      },
+      {
+       "title": "1.2 Different font technologies: aat, OpenType, and Graphite",
+       "node_id": "0107",
+       "start_index": 58,
+       "end_index": 59,
+       "nodes": [
+        {
+         "title": "1 X ET E X-only font features",
+         "node_id": "0108",
+         "start_index": 58,
+         "end_index": 59,
+         "nodes": [
+          {
+           "title": "Note that from 2020 it appears that X ET E X can no longer support AAT fonts in macOS.",
+           "node_id": "0109",
+           "start_index": 58,
+           "end_index": 59
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "title": "1.3 Vertical typesetting",
+       "node_id": "0110",
+       "start_index": 59,
+       "end_index": 59
+      }
+     ]
+    },
+    {
+     "title": "2 The Graphite renderer",
+     "node_id": "0111",
+     "start_index": 59,
+     "end_index": 59
+    },
+    {
+     "title": "3 macOS's aat fonts",
+     "node_id": "0112",
+     "start_index": 59,
+     "end_index": 63,
+     "nodes": [
+      {
+       "title": "2 The Graphite renderer",
+       "node_id": "0113",
+       "start_index": 59,
+       "end_index": 60
+      },
+      {
+       "title": "3.1 Ligatures",
+       "node_id": "0114",
+       "start_index": 60,
+       "end_index": 60
+      },
+      {
+       "title": "3.2 Letters",
+       "node_id": "0115",
+       "start_index": 60,
+       "end_index": 60
+      },
+      {
+       "title": "3.3 Numbers",
+       "node_id": "0116",
+       "start_index": 60,
+       "end_index": 60
+      },
+      {
+       "title": "3.4 Contextuals",
+       "node_id": "0117",
+       "start_index": 60,
+       "end_index": 60
+      },
+      {
+       "title": "3.5 Vertical position",
+       "node_id": "0118",
+       "start_index": 60,
+       "end_index": 60
+      },
+      {
+       "title": "3.6 Fractions",
+       "node_id": "0119",
+       "start_index": 60,
+       "end_index": 61
+      },
+      {
+       "title": "3.7 Variants",
+       "node_id": "0120",
+       "start_index": 61,
+       "end_index": 61
+      },
+      {
+       "title": "3.8 Alternates",
+       "node_id": "0121",
+       "start_index": 61,
+       "end_index": 61
+      },
+      {
+       "title": "3.9 Style",
+       "node_id": "0122",
+       "start_index": 61,
+       "end_index": 61
+      },
+      {
+       "title": "3.10 CJK shape",
+       "node_id": "0123",
+       "start_index": 61,
+       "end_index": 61
+      },
+      {
+       "title": "3.11 Character width",
+       "node_id": "0124",
+       "start_index": 61,
+       "end_index": 61
+      },
+      {
+       "title": "3.12 Diacritics",
+       "node_id": "0125",
+       "start_index": 61,
+       "end_index": 62
+      },
+      {
+       "title": "3.13 Annotation",
+       "node_id": "0126",
+       "start_index": 62,
+       "end_index": 63
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "VIII Customisation and programming interface",
+   "node_id": "0127",
+   "start_index": 63,
+   "end_index": 68,
+   "nodes": [
+    {
+     "title": "1 Defining new features",
+     "node_id": "0128",
+     "start_index": 63,
+     "end_index": 64
+    },
+    {
+     "title": "2 Defining new scripts and languages",
+     "node_id": "0129",
+     "start_index": 64,
+     "end_index": 64
+    },
+    {
+     "title": "3 Going behind fontspec's back",
+     "node_id": "0130",
+     "start_index": 64,
+     "end_index": 65,
+     "nodes": [
+      {
+       "title": "2 Defining new scripts and languages",
+       "node_id": "0131",
+       "start_index": 64,
+       "end_index": 65
+      }
+     ]
+    },
+    {
+     "title": "4 Renaming existing features & options",
+     "node_id": "0132",
+     "start_index": 65,
+     "end_index": 65
+    },
+    {
+     "title": "5 Programming interface",
+     "node_id": "0133",
+     "start_index": 65,
+     "end_index": 68,
+     "nodes": [
+      {
+       "title": "5.1 Variables",
+       "node_id": "0134",
+       "start_index": 65,
+       "end_index": 66,
+       "nodes": [
+        {
+         "title": "4 Renaming existing features & options",
+         "node_id": "0135",
+         "start_index": 65,
+         "end_index": 66
+        }
+       ]
+      },
+      {
+       "title": "5.2 Functions for loading new fonts and families",
+       "node_id": "0136",
+       "start_index": 66,
+       "end_index": 66
+      },
+      {
+       "title": "5.3 Conditionals",
+       "node_id": "0137",
+       "start_index": 66,
+       "end_index": 68
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "page_text_sha256": [
+  "517a4ee94d5da7449616ea8ee2a4c75a330e7e9d2f6775f67727562091558801",
+  "d9f9aee1149135f019133bbfd1c99b4369a4b42f99c8c138fd7ea6aa6aea1c5b",
+  "b50d797c3bdbe45600d2a0831944bbb2029e6204214463ef615dcd9e5a367443",
+  "f2e5f164730f4ac3440140473ff1a7ac7ed846e06a791ffea08b9e0119821512",
+  "74488221df4b4f08b628463a37b3bc9bc02d7c43a0a8102010f9c6a978056605",
+  "4c77df623d9fb2fd06982c388c7ffb1472d5d5562198caa9dfd2b2d8cdba66d6",
+  "559c243bbc53fda365ddbc5d099e606315568677f4a91db5052e130b95827deb",
+  "03364095c3f4b61a8bdbfdaa4cc60122919fd1dee8bae9a37ff32437bcfc7746",
+  "15ddad26f92245f9f85b60af8fe217cc56db475ac71fb9f8aa82b4452bd2fc63",
+  "e9bf53fe3b08a40acfdd584f76d240a84cc1eaf9957948bf9bb6daab84f252ad",
+  "7a38bda424eb9cf80f3ab11df6668075a9360b24430abbff885ea31e0d619d70",
+  "7860b2bcfd817bf50abb50ef4f8eba5aff306bb96cc7d44ed413743330114f10",
+  "3a67b83b8550b09be74a2e16ae39ee42e3d2f722d7324b47bf0e097c339e8702",
+  "7ad451b5c06462d97316e59efaad2b41be9544cdc5a9195bd55c5097107ea24d",
+  "ea1939f6c05099f016caacb7b6aa7858d499aee4c6c6a1b59618ebfbe2320db6",
+  "84afd5d863c4d027c34975d4695d4c19683a79d7df084b324b890f6971221e3a",
+  "7952e58ce852ea06d2fb08e443cc63f20793a20b2b2d6d8f8320f920508f1d0c",
+  "44bd52e0b6fa179fd488680c9b91162ee856851fc56419f81ebeba4cef45c4b8",
+  "e9cb6d7062c8834df830a96ea4494fc2bf80fc3c218b3e89fb18931997d2a786",
+  "b3760b34b6dfc9051c38ef019608ca7b47ef00cd9030dfdf01b5150340733ddf",
+  "0afc6ed78e33472353952c8f0e680f0cc4aa7c7bd14a93a5e1963e5eac3587aa",
+  "0b0e8c011f0cd5f7c39bc6a04c829013e5e5532c35b52c404870e1895d63ea1d",
+  "e38bc7b156f081919893901a19f037a779a3882bc93ab0e483939d7d434576cd",
+  "4d6e31453bd98150940ae697b41730920403591760b66efaced920a457b074a6",
+  "a49655928dd6e5d48fd0656dc06451cc459ee45123a87f93fac2ba92de7b21e9",
+  "7e61e2ac88a45ff4834e72447121f33d739b2e0252aabeea3460c124d9dc2d4d",
+  "88c501ea252c8fe549147f8c06da3750292ab6beb83f44553576ddb5f1ad4a24",
+  "461a5e3e63ef8051b16e38340f0fc3393666b9bf1eba488a4be5dd86bb761e69",
+  "7d31e6a38bff89ce01f2305a95dbb108cc76dcf962a72eb07e8483c557b14304",
+  "777535707ee00b07a31c7f352dcabd01e1ae6cc0a683f902aab102da0a1ed3d9",
+  "feedc21a7ffebabd69700665c690ca9a4f3998cd7ca5dbff7ff834ee5d90b5c4",
+  "159124e65ae357da741a224257c80893493efad8f304ad01b5168940e43170ba",
+  "7b98f61d37664800590d10107eb1bb3a37b68953653fa07f1bdf65adc88aa41e",
+  "6121e2b63048d021b425b3cda77ca780850f284d5bd0ae8407b3244c44656b6d",
+  "386d4c96af6503ffa1b25d6f4bd7cc006c9b787b8be69c7e281f00a084a15b72",
+  "72e97ae5ea5721b34ec55cc0bc107d8d96742f4d3a6bb9bb2e335aed70099152",
+  "d52e8147b14eb46c4124cd59aabb8c1d65d93bc74e7bc1a5fa5651c733974f08",
+  "4324cfbf78f718687a88d6d80b2bb122828f7480590e3faebba2dfeb7f967b3e",
+  "f4ba38dd9788078f8d444cba7a5d9ee3a9d54d4a1af348bcf1b7564c82b4bdeb",
+  "34b7164668d1eb699b8fc3eff02d9a913e781b68ca55fb37ccf2a82562b1a67d",
+  "17b3fce62b7b192338a9777798ae7154474f1e0bd4cdd656a838702e5bc3696c",
+  "e773c9bd93cb6f5beb306118f4c39d781f9f4421cc44c657a03ddceaebdd71f8",
+  "bd467755cb0145188ae56fc5dfef650738dfc2fc0f3d8975e01b6d6618f78391",
+  "b64bdaf59a2be9f180d8e81ecca3c6625ddb92fe7e3f3f665bd4bc6c0bb484d1",
+  "824bf97d64b88ecff3312c32799d83a6eb04c9c636ff7edeaa6f4f918e141c06",
+  "7a340633a2617702bb963c4a9f129d35ecff761f0f40fba8f7c50128df68c05c",
+  "9349cb6380fdb4f0ce8bbec0ce660152210fa2ca6ebfa7020c72fc493992cd23",
+  "9c28eefbee2607ac04f70cc7185e851bea72e95d97245dd5948264969eae9fff",
+  "4d68c3bce43e1532f47e3ac208cec3525d5fdef84098176b6396379651e5fc83",
+  "fa2b92345613b3863239b40d534925e3362e1fd917b66e6ba541f4f495e8c3b2",
+  "1fcc2f66433c72d2428514c9142c058c4a52bc06330b0447ed88e3e562377cc9",
+  "19c7207d0cbe0d7f14237e2d2899e5244d270642c0a4d424108525b6afb49756",
+  "bdbd41ee4a98a09f880319d5f63e15acbd7f75d779ad587ee88fd333137771f4",
+  "5b9e32c2b6580d44b7c95863a6fd0ed730def75940ebd19bf3eea804f6c93a26",
+  "437859e6c72d095b5567d27a9eb2b2d848b7f7594507464a8ac2cf3c5bd651db",
+  "cc9b5ea590c09c53171e4e56e4fffb7665d9110d25befff2989c6624bde17750",
+  "e417ac6edba1044731ff5909cbda4cf785499f27e8d3733d9c6b8ddc2645f11d",
+  "c615e5823fa7d7d37f267655b01d1ff91c16714bf7de73ff498fe441ed3339a0",
+  "7b3854e6952fbacb0091f49c55339d0a2ae01ea5164d00829f1c4c1c750421e5",
+  "30c8e4158402b00544568de89efcb17c4a10b9b8a84e1262bd8f291741aa3a3b",
+  "fb42434b61dc56e1b20dae9391dcce2d1cbc7e682e001b7f3a6c72b78fb408cb",
+  "cfcbe27688cd550eb46f0483cafe423e060955ac83a6d3004a547b94027c9181",
+  "a4381df9fbb097c542eb5a75c0ceee5367ac5c24b9b52973e1bc56b10675e374",
+  "f324f7700552ec467d4640c7e7b8b639bb4e12a1f1923bda2c4e3c104d691bfa",
+  "63472da1109d1303e74ac1108a7642d1469566e981cd2c7badd2da8693968e6a",
+  "b8c790a1b5a49d169c008d47872b147177584bcc54f20cbd3a385129caafc464",
+  "27f5b0338563807b4f0e329e1ff84e319e569894ee59e94948a5714e5e207ad7",
+  "f4db25d31bb4a0c84412a59ee8f3756ff52d60319a84fd8d29453564ea09516b"
+ ],
+ "page_text_len": [
+  1547,
+  2383,
+  2124,
+  488,
+  2721,
+  2538,
+  2265,
+  2138,
+  2424,
+  2431,
+  2518,
+  2155,
+  2172,
+  1944,
+  2102,
+  2749,
+  1853,
+  2678,
+  837,
+  1959,
+  2379,
+  2197,
+  1063,
+  2364,
+  1062,
+  2282,
+  2028,
+  2460,
+  992,
+  2319,
+  1877,
+  2083,
+  1289,
+  3099,
+  1817,
+  2773,
+  2237,
+  3257,
+  2389,
+  3443,
+  2354,
+  1134,
+  2131,
+  1520,
+  2003,
+  1552,
+  1800,
+  2077,
+  1129,
+  1891,
+  930,
+  2976,
+  1690,
+  1940,
+  1013,
+  2448,
+  307,
+  2353,
+  2039,
+  2366,
+  2274,
+  602,
+  1967,
+  2198,
+  2055,
+  2540,
+  2874,
+  825
+ ],
+ "page_view_boxes": [
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.28,
+   841.89
+  ]
+ ]
+}

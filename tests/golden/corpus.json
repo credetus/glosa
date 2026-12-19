@@ -1,0 +1,169 @@
+{
+  "comment": "Flash parity corpus, written by scripts/fetch_corpus.py. Downloaded files live in .cache/corpus/ (gitignored); 'local' entries are not downloaded and are looked up by name in .cache/corpus/ and the folders listed in GLOSA_CORPUS_DIRS.",
+  "documents": [
+    {
+      "name": "attention.pdf",
+      "source": "download",
+      "url": "https://arxiv.org/pdf/1706.03762v7",
+      "sha256": "bdfaa68d8984f0dc02beaca527b76f207d99b666d31d1da728ee0728182df697",
+      "bytes": 2215244,
+      "pages": 15,
+      "bookmarks": 22,
+      "page_size": [
+        612.0,
+        792.0
+      ],
+      "mediabox_inherited": false,
+      "description": "Attention Is All You Need (arXiv 1706.03762v7). US Letter, bookmarks."
+    },
+    {
+      "name": "bitcoin.pdf",
+      "source": "download",
+      "url": "https://bitcoin.org/bitcoin.pdf",
+      "sha256": "b1674191a88ec5cdd733e4240a81803105dc412d6c6708d53ab94fc248f4f553",
+      "bytes": 184292,
+      "pages": 9,
+      "bookmarks": 0,
+      "page_size": [
+        612.0,
+        792.0
+      ],
+      "mediabox_inherited": false,
+      "description": "Bitcoin whitepaper. Short, US Letter, no bookmarks, no printed TOC."
+    },
+    {
+      "name": "bert.pdf",
+      "source": "download",
+      "url": "https://arxiv.org/pdf/1810.04805v2",
+      "sha256": "5692a5514787a8c6727b4ff3b726a3385798bc68e12138d1d4af83947e2acf6e",
+      "bytes": 775166,
+      "pages": 16,
+      "bookmarks": 0,
+      "page_size": [
+        595.276,
+        841.89
+      ],
+      "mediabox_inherited": false,
+      "description": "BERT (arXiv 1810.04805v2). Two-column, A4 with a per-page MediaBox, no bookmarks."
+    },
+    {
+      "name": "gpt4.pdf",
+      "source": "download",
+      "url": "https://arxiv.org/pdf/2303.08774v6",
+      "sha256": "c33a66dadca2388d7b172d6293b00dc32b71110c6f38fafe0d41112e61be7774",
+      "bytes": 5245564,
+      "pages": 100,
+      "bookmarks": 26,
+      "page_size": [
+        612.0,
+        792.0
+      ],
+      "mediabox_inherited": false,
+      "description": "GPT-4 Technical Report (arXiv 2303.08774v6). Long report, US Letter, bookmarks."
+    },
+    {
+      "name": "darkmatter.pdf",
+      "source": "download",
+      "url": "https://arxiv.org/pdf/hep-ph/0404175v2",
+      "sha256": "e557c12ee8a9402d158fe184b4d9fb8b899449d3f12156d6cf41f21d466db196",
+      "bytes": 2688734,
+      "pages": 144,
+      "bookmarks": 0,
+      "page_size": [
+        612.0,
+        792.0
+      ],
+      "mediabox_inherited": false,
+      "description": "Particle dark matter review (arXiv hep-ph/0404175v2). Long, printed TOC, NO bookmarks."
+    },
+    {
+      "name": "uscons.pdf",
+      "source": "download",
+      "url": "https://www.govinfo.gov/content/pkg/CDOC-110hdoc50/pdf/CDOC-110hdoc50.pdf",
+      "sha256": "7f29c4a79e310cc7bcee5f3fd07fb1367e463bd4530fa5d854ebdd4fd4402e57",
+      "bytes": 4020598,
+      "pages": 85,
+      "bookmarks": 0,
+      "page_size": [
+        612.0,
+        792.0
+      ],
+      "mediabox_inherited": true,
+      "description": "US Constitution pocket edition (GPO, House Document 110-50). Printed TOC, NO bookmarks, MediaBox inherited from the page tree."
+    },
+    {
+      "name": "ecma404.pdf",
+      "source": "download",
+      "url": "https://ecma-international.org/wp-content/uploads/ECMA-404_2nd_edition_december_2017.pdf",
+      "sha256": "760a6f77c38172f4de333412292eaed092f33852592ca0cce9b7535a6e415fcf",
+      "bytes": 639695,
+      "pages": 16,
+      "bookmarks": 0,
+      "page_size": [
+        595.32,
+        842.04
+      ],
+      "mediabox_inherited": false,
+      "description": "ECMA-404 The JSON Data Interchange Syntax, 2nd edition (2017). A4, printed TOC, NO bookmarks."
+    },
+    {
+      "name": "etsi303645.pdf",
+      "source": "download",
+      "url": "https://www.etsi.org/deliver/etsi_en/303600_303699/303645/02.01.01_60/en_303645v020101p.pdf",
+      "sha256": "4a484c2e3a7c746cd1d655ae39b617f970696f34860266598b2b1b775d7a7bd3",
+      "bytes": 887793,
+      "pages": 34,
+      "bookmarks": 33,
+      "page_size": [
+        595.0,
+        842.0
+      ],
+      "mediabox_inherited": false,
+      "description": "ETSI EN 303 645 V2.1.1 (consumer IoT security). A4, printed TOC and bookmarks, per-page CropBox."
+    },
+    {
+      "name": "fontspec.pdf",
+      "source": "archive",
+      "url": "https://ftp.math.utah.edu/pub/tex/historic/systems/texlive/2024/tlnet-final/archive/fontspec.doc.tar.xz",
+      "archive_member": "doc/latex/fontspec/fontspec.pdf",
+      "sha256": "bee494a5a8a27a6fd96bb35aea887003bf81cf3dcae8142ade6e8efd1b5b5782",
+      "bytes": 524650,
+      "pages": 68,
+      "bookmarks": 96,
+      "page_size": [
+        595.28,
+        841.89
+      ],
+      "mediabox_inherited": true,
+      "description": "fontspec manual from the frozen TeX Live 2024 archive. XeLaTeX output: A4 with the MediaBox inherited from the page tree, printed TOC and bookmarks."
+    },
+    {
+      "name": "deepseek-r1.pdf",
+      "source": "local",
+      "sha256": "b191b0a365a64b4ab2791d117069ed17a2933d03554a662ced58b37df52018f4",
+      "bytes": 5034998,
+      "pages": 86,
+      "bookmarks": 61,
+      "page_size": [
+        595.276,
+        841.89
+      ],
+      "mediabox_inherited": false,
+      "description": "DeepSeek-R1 report (local copy, not downloaded). A4, bookmarks."
+    },
+    {
+      "name": "deepseek-v3.pdf",
+      "source": "local",
+      "sha256": "812a3fd645c80725354de9d831a6785503007a60681461407f64e97305fa9330",
+      "bytes": 1887366,
+      "pages": 53,
+      "bookmarks": 53,
+      "page_size": [
+        595.276,
+        841.89
+      ],
+      "mediabox_inherited": false,
+      "description": "DeepSeek-V3 report (local copy, not downloaded). A4, printed TOC and bookmarks."
+    }
+  ]
+}

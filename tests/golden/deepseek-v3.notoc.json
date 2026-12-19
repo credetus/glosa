@@ -1,0 +1,827 @@
+{
+ "name": "deepseek-v3.pdf",
+ "pdf_sha256": "812a3fd645c80725354de9d831a6785503007a60681461407f64e97305fa9330",
+ "config": "patched",
+ "reference": "pageindex 0.8.13",
+ "call": "pageindex.flash.main.extract_toc(path, workers=1, use_embedded_toc=...)",
+ "pypdfium2": "5.15.2",
+ "pdfium": "159.0.8149.0@sourcebuild-toolchained",
+ "use_embedded_toc": false,
+ "page_count": 53,
+ "toc_source": "detected",
+ "doc_title": "C Expert Specialization Patterns of the 16B Aux-Loss-Based and Aux-Loss-Free Models 48",
+ "has_abstract_or_references_section": true,
+ "pages_parsed_with_pypdf2": 0,
+ "structure": [
+  {
+   "title": "Abstract",
+   "node_id": "0000",
+   "start_index": 1,
+   "end_index": 3
+  },
+  {
+   "title": "1. Introduction",
+   "node_id": "0001",
+   "start_index": 4,
+   "end_index": 6,
+   "nodes": [
+    {
+     "title": "Architecture: Innovative Load Balancing Strategy and Training Objective",
+     "node_id": "0002",
+     "start_index": 5,
+     "end_index": 5
+    },
+    {
+     "title": "Pre-Training: Towards Ultimate Training Efficiency",
+     "node_id": "0003",
+     "start_index": 5,
+     "end_index": 5
+    },
+    {
+     "title": "Post-Training: Knowledge Distillation from DeepSeek-R1",
+     "node_id": "0004",
+     "start_index": 5,
+     "end_index": 6
+    },
+    {
+     "title": "Summary of Core Evaluation Results",
+     "node_id": "0005",
+     "start_index": 6,
+     "end_index": 6
+    }
+   ]
+  },
+  {
+   "title": "2. Architecture",
+   "node_id": "0006",
+   "start_index": 6,
+   "end_index": 11,
+   "nodes": [
+    {
+     "title": "2.1. Basic Architecture",
+     "node_id": "0007",
+     "start_index": 6,
+     "end_index": 9,
+     "nodes": [
+      {
+       "title": "2.1.1. Multi-Head Latent Attention",
+       "node_id": "0008",
+       "start_index": 7,
+       "end_index": 8
+      },
+      {
+       "title": "2.1.2. DeepSeekMoE with Auxiliary-Loss-Free Load Balancing",
+       "node_id": "0009",
+       "start_index": 8,
+       "end_index": 9
+      }
+     ]
+    },
+    {
+     "title": "Complementary Sequence-Wise Auxiliary Loss.",
+     "node_id": "0010",
+     "start_index": 9,
+     "end_index": 10
+    },
+    {
+     "title": "2.2. Multi-Token Prediction",
+     "node_id": "0011",
+     "start_index": 10,
+     "end_index": 11
+    }
+   ]
+  },
+  {
+   "title": "3. Infrastructures",
+   "node_id": "0012",
+   "start_index": 11,
+   "end_index": 21,
+   "nodes": [
+    {
+     "title": "3.1. Compute Clusters",
+     "node_id": "0013",
+     "start_index": 11,
+     "end_index": 12
+    },
+    {
+     "title": "3.2. Training Framework",
+     "node_id": "0014",
+     "start_index": 12,
+     "end_index": 14,
+     "nodes": [
+      {
+       "title": "3.2.1. DualPipe and Computation-Communication Overlap",
+       "node_id": "0015",
+       "start_index": 12,
+       "end_index": 13
+      },
+      {
+       "title": "3.2.2. Efficient Implementation of Cross-Node All-to-All Communication",
+       "node_id": "0016",
+       "start_index": 13,
+       "end_index": 14
+      },
+      {
+       "title": "3.2.3. Extremely Memory Saving with Minimal Overhead",
+       "node_id": "0017",
+       "start_index": 14,
+       "end_index": 14
+      }
+     ]
+    },
+    {
+     "title": "3.3. FP8 Training",
+     "node_id": "0018",
+     "start_index": 14,
+     "end_index": 18,
+     "nodes": [
+      {
+       "title": "3.3.1. Mixed Precision Framework",
+       "node_id": "0019",
+       "start_index": 15,
+       "end_index": 16
+      },
+      {
+       "title": "3.3.2. Improved Precision from Quantization and Multiplication",
+       "node_id": "0020",
+       "start_index": 16,
+       "end_index": 18
+      },
+      {
+       "title": "3.3.3. Low-Precision Storage and Communication",
+       "node_id": "0021",
+       "start_index": 18,
+       "end_index": 18
+      }
+     ]
+    },
+    {
+     "title": "3.4. Inference and Deployment",
+     "node_id": "0022",
+     "start_index": 18,
+     "end_index": 20,
+     "nodes": [
+      {
+       "title": "3.4.1. Prefilling",
+       "node_id": "0023",
+       "start_index": 19,
+       "end_index": 19
+      },
+      {
+       "title": "3.4.2. Decoding",
+       "node_id": "0024",
+       "start_index": 19,
+       "end_index": 20
+      }
+     ]
+    },
+    {
+     "title": "3.5. Suggestions on Hardware Design",
+     "node_id": "0025",
+     "start_index": 20,
+     "end_index": 20,
+     "nodes": [
+      {
+       "title": "3.5.1. Communication Hardware",
+       "node_id": "0026",
+       "start_index": 20,
+       "end_index": 20
+      },
+      {
+       "title": "3.5.2. Compute Hardware",
+       "node_id": "0027",
+       "start_index": 20,
+       "end_index": 20
+      }
+     ]
+    },
+    {
+     "title": "Higher FP8 GEMM Accumulation Precision in Tensor Cores.",
+     "node_id": "0028",
+     "start_index": 20,
+     "end_index": 21
+    },
+    {
+     "title": "Support for Tile- and Block-Wise Quantization.",
+     "node_id": "0029",
+     "start_index": 21,
+     "end_index": 21
+    }
+   ]
+  },
+  {
+   "title": "4. Pre-Training",
+   "node_id": "0030",
+   "start_index": 21,
+   "end_index": 28,
+   "nodes": [
+    {
+     "title": "4.1. Data Construction",
+     "node_id": "0031",
+     "start_index": 21,
+     "end_index": 22
+    },
+    {
+     "title": "4.2. Hyper-Parameters",
+     "node_id": "0032",
+     "start_index": 22,
+     "end_index": 23
+    },
+    {
+     "title": "4.3. Long Context Extension",
+     "node_id": "0033",
+     "start_index": 23,
+     "end_index": 23
+    },
+    {
+     "title": "4.4. Evaluations",
+     "node_id": "0034",
+     "start_index": 24,
+     "end_index": 26,
+     "nodes": [
+      {
+       "title": "4.4.1. Evaluation Benchmarks",
+       "node_id": "0035",
+       "start_index": 24,
+       "end_index": 24
+      },
+      {
+       "title": "4.4.2. Evaluation Results",
+       "node_id": "0036",
+       "start_index": 24,
+       "end_index": 26
+      }
+     ]
+    },
+    {
+     "title": "4.5. Discussion",
+     "node_id": "0037",
+     "start_index": 26,
+     "end_index": 28,
+     "nodes": [
+      {
+       "title": "4.5.1. Ablation Studies for Multi-Token Prediction",
+       "node_id": "0038",
+       "start_index": 26,
+       "end_index": 26
+      },
+      {
+       "title": "4.5.2. Ablation Studies for the Auxiliary-Loss-Free Balancing Strategy",
+       "node_id": "0039",
+       "start_index": 26,
+       "end_index": 27
+      },
+      {
+       "title": "4.5.3. Batch-Wise Load Balance VS. Sequence-Wise Load Balance",
+       "node_id": "0040",
+       "start_index": 27,
+       "end_index": 28
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "5. Post-Training",
+   "node_id": "0041",
+   "start_index": 28,
+   "end_index": 35,
+   "nodes": [
+    {
+     "title": "5.1. Supervised Fine-Tuning",
+     "node_id": "0042",
+     "start_index": 28,
+     "end_index": 29
+    },
+    {
+     "title": "5.2. Reinforcement Learning",
+     "node_id": "0043",
+     "start_index": 29,
+     "end_index": 30,
+     "nodes": [
+      {
+       "title": "5.2.1. Reward Model",
+       "node_id": "0044",
+       "start_index": 29,
+       "end_index": 29
+      },
+      {
+       "title": "5.2.2. Group Relative Policy Optimization",
+       "node_id": "0045",
+       "start_index": 30,
+       "end_index": 30
+      }
+     ]
+    },
+    {
+     "title": "5.3. Evaluations",
+     "node_id": "0046",
+     "start_index": 30,
+     "end_index": 34,
+     "nodes": [
+      {
+       "title": "5.3.1. Evaluation Settings",
+       "node_id": "0047",
+       "start_index": 30,
+       "end_index": 31
+      },
+      {
+       "title": "5.3.2. Standard Evaluation",
+       "node_id": "0048",
+       "start_index": 31,
+       "end_index": 33
+      },
+      {
+       "title": "5.3.3. Open-Ended Evaluation",
+       "node_id": "0049",
+       "start_index": 33,
+       "end_index": 33
+      },
+      {
+       "title": "5.3.4. DeepSeek-V3 as a Generative Reward Model",
+       "node_id": "0050",
+       "start_index": 33,
+       "end_index": 34
+      }
+     ]
+    },
+    {
+     "title": "5.4. Discussion",
+     "node_id": "0051",
+     "start_index": 34,
+     "end_index": 35,
+     "nodes": [
+      {
+       "title": "5.4.1. Distillation from DeepSeek-R1",
+       "node_id": "0052",
+       "start_index": 34,
+       "end_index": 34
+      },
+      {
+       "title": "5.4.2. Self-Rewarding",
+       "node_id": "0053",
+       "start_index": 34,
+       "end_index": 35
+      },
+      {
+       "title": "5.4.3. Multi-Token Prediction Evaluation",
+       "node_id": "0054",
+       "start_index": 35,
+       "end_index": 35
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "6. Conclusion, Limitations, and Future Directions",
+   "node_id": "0055",
+   "start_index": 35,
+   "end_index": 44,
+   "nodes": [
+    {
+     "title": "References",
+     "node_id": "0056",
+     "start_index": 36,
+     "end_index": 44
+    }
+   ]
+  },
+  {
+   "title": "Appendix ",
+   "node_id": "0057",
+   "start_index": 45,
+   "end_index": 53
+  }
+ ],
+ "page_text_sha256": [
+  "1a7756d05d0f4cc8b1b8e040ceb621eb98b07be66ef1473e4c5e8f4de0d4108e",
+  "0d483928b725cd5d96f2d974f2306b4c28fd6a0fe718ded24b271cf1ee176a73",
+  "7eeef6d4731a8f55c4156cee8024e5a14506467197ceb04433463584f1c6b39e",
+  "d3acf6ced5b27b351d22ae68ff88fc16fc24e7c72665e4031ef55dfbf7a66d5c",
+  "9a5f9d2b00cfd4250ee53cda6b51faacfa5cd34472ac9e88c92459be00757bb1",
+  "d64c610bc2f4dc49b551e30d3cc70b9aedf8e227ea567466647210def4354c28",
+  "8f5cb2e16d09f56cd3362095c96118a920cddae94c5785d25b54e9ad04dfdc07",
+  "0848c213b399c13696e63e10f2960f4f8528d333955730fb5e3dff4ffe7d83cb",
+  "73190596cf7de09a6fa32866e1e75f94fb30e8345845be66bba87a7dca154a2d",
+  "a54355b9985c8472b4d488ac034aaabbac16b658d509af77a70cabf7c9e1080d",
+  "13f6f7d842cef97f8ff13be9ea4171c52ea0d9daea4331ded29bf75ccc4bc07b",
+  "6d2d5e1d55ce89773f7cb5191ab27f21e3760583c11e923ff0abd081f9ab8ddc",
+  "b9a48b5b9825ba4244ee9b045b1efd18cd733988958f68ab5d25db95d6e4a564",
+  "44e004c9062e94c447fe3c76c7259517a7f04ec100610ae96d04e5b5b784bbce",
+  "13ecff1cd9b779acc60897caaa8d91a4fd91fd3781d978d1f4b5d59673a870dd",
+  "5a39e9f250fab2ba51938b1c342645bbaefe2a1385649526ad581438d4255ca4",
+  "a0e8a489a9eb675f26ec6c14337084e0fbb23af4976070124cba11fb7f66eed6",
+  "9d04f5accacddfb594f9d1105df934762ec8215cef87b14244e61eb262cc38e4",
+  "ded8b51cfa0174453f682657712cefde8bf4bad273186b24de79b31ddbd71a7b",
+  "5e7721786215ad8915b07d643e8deba9251b8b770c7aac959aa7414260d27ee2",
+  "facddcbd51a6c4fe9000d17a9b2374253b1c255972bd095b811aa98b9b3aa854",
+  "70272f62847e04728c33a9dc8f6a82eafee309c02f977ef865456a1adb81a39d",
+  "4c429269eabd90f127a071ee1fbc526adaa71217fe78c43440c17a50aa066725",
+  "d5c7405f760f00e548828e8502ced7a87b2784c9311484fcddb2ac83cb65e2bd",
+  "729cdadc98625f03e3674eb5e925902a9153e8140867367edc265c6be9d6060e",
+  "31c203ac095e1bb39908585463413d3f1a8a33a8cfa24eadc05c4850d05d97d6",
+  "865d744edeb781a353a4147a4929427a07edb8820b816cdac25a7e6597e0aa33",
+  "0a70fbfa22664e1d301e70ee8cb9bfb5c963639823d33f49aa512e075063e243",
+  "f13c0a2ae92c70c98f771b6a7795c3e3c398beaa52fff60d32c265215a8ad0e8",
+  "88b570039bae3bb549f913078949aa8638b4112a6f013e592715cc591e5b1d7f",
+  "ff1af5f0aa368cfa4564d9bc9c2c4d4aaec95c88287a29655e03bbfcb04cb98e",
+  "f1ec6c1916aae905066ac6f6d5062e1f966ee6f9d3a586237b4a3d9272a55704",
+  "2393f891e9320feda8afd1d4d30f187e1e7f68207a023021ec4a373e9376fdb1",
+  "4956d1367bdd62693acfda12043ae474a23ac15c62d2415d345b1ff40fd67a9d",
+  "31091ca53444c53ea690607401dd56f562bd8d13b629ac31f17079416effca62",
+  "c3435ca63c80b84d553670d72d446bf4bcc2b7ca943ab3e0b17431a269dc0a35",
+  "3d7b6324ddcda2e32c0e81d4cf816c177d8d7f5ed61f8d7e95ce910067293e18",
+  "090eb72b1aa49b5ab5b52ed7fb28bfbfc25c501bcce3f831c50eecb56c930cd7",
+  "ffa22938fa80608a3575a7f66da1b3ba64081990c71cdd5904779182d134c7db",
+  "2c1aa6a6a164dbefed63045c4e9962f1b729d2009f71f38cf5587d872eed05a3",
+  "d5bff16624177c269750ea4a11fdd1cddb812ee9ead3250a12536771c5e7a111",
+  "bb154cd3405b7da1539dbeff42b3f3622ab9da27c7f36f50f865890446f63e0b",
+  "f553b9d30c378091802d15a074b6fe0d00a4513ab41bad6d51dc77a7a11bb033",
+  "02fc92b1bd36aa916c93821d10735d8b90bdd7452c8cf6c0fa99c05b61a44eb6",
+  "6d32083ccddfda52ee5e068ea85140d3817357446bb0c27de6d5436ca0ef29ab",
+  "57abddde1829dcdd25290dc7b90ee6a9dbcf289756c6cb34f186bcd1e803729a",
+  "8cdd4257acc9be5eefb281fe11bb8955a20c87ea8312eafc81641e8daa27fa77",
+  "f66deca236bf3b9175bdda305fcb4f5ed8def5cb9c46edcc0ab1d2ed350ecb6e",
+  "2ef398fc20a0349b3971ca537562025559081ef6514e802679015d99a26ad446",
+  "2cc8031f788c8cac072f51560a133083662c8376fb73a31df9155931fa28717f",
+  "d8c47a5be75b51a9ddbe8e298d1de0efd32ecfc1dd959fa357204901ed2d6b49",
+  "86fd828e692e68eed23d7a23845a068f94ecd6f8d272afdf2a5b2bb680c2f6f0",
+  "c6a5eefc9bcdaef2e33385214a706df7e74892e743320458fbe9723697745e54"
+ ],
+ "page_text_len": [
+  1825,
+  2634,
+  1715,
+  4248,
+  3287,
+  3475,
+  1520,
+  2272,
+  2920,
+  2873,
+  2567,
+  3584,
+  3696,
+  3259,
+  3330,
+  2592,
+  3667,
+  3190,
+  3694,
+  3251,
+  3549,
+  3836,
+  2637,
+  3019,
+  2777,
+  3068,
+  3436,
+  3053,
+  2992,
+  2688,
+  3160,
+  3981,
+  2774,
+  2637,
+  3778,
+  3073,
+  3197,
+  3060,
+  3204,
+  2865,
+  2528,
+  3060,
+  3281,
+  901,
+  1101,
+  1022,
+  1991,
+  699,
+  2399,
+  2406,
+  2413,
+  2413,
+  1187
+ ],
+ "page_view_boxes": [
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ]
+ ]
+}

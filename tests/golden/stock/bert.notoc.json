@@ -1,0 +1,403 @@
+{
+ "name": "bert.pdf",
+ "pdf_sha256": "5692a5514787a8c6727b4ff3b726a3385798bc68e12138d1d4af83947e2acf6e",
+ "config": "stock",
+ "reference": "pageindex 0.8.13",
+ "call": "pageindex.flash.main.extract_toc(path, workers=1, use_embedded_toc=...)",
+ "pypdfium2": "5.15.2",
+ "pdfium": "159.0.8149.0@sourcebuild-toolchained",
+ "use_embedded_toc": false,
+ "page_count": 16,
+ "toc_source": "detected",
+ "doc_title": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+ "has_abstract_or_references_section": true,
+ "pages_parsed_with_pypdf2": 16,
+ "structure": [
+  {
+   "title": "Abstract",
+   "node_id": "0000",
+   "start_index": 1,
+   "end_index": 1
+  },
+  {
+   "title": "1 Introduction",
+   "node_id": "0001",
+   "start_index": 1,
+   "end_index": 2
+  },
+  {
+   "title": "2 Related Work",
+   "node_id": "0002",
+   "start_index": 2,
+   "end_index": 3,
+   "nodes": [
+    {
+     "title": "2.1 Unsupervised Feature-based Approaches",
+     "node_id": "0003",
+     "start_index": 2,
+     "end_index": 2
+    },
+    {
+     "title": "2.2 Unsupervised Fine-tuning Approaches",
+     "node_id": "0004",
+     "start_index": 2,
+     "end_index": 3
+    },
+    {
+     "title": "2.3 Transfer Learning from Supervised Data",
+     "node_id": "0005",
+     "start_index": 3,
+     "end_index": 3
+    }
+   ]
+  },
+  {
+   "title": "3 BERT",
+   "node_id": "0006",
+   "start_index": 3,
+   "end_index": 5,
+   "nodes": [
+    {
+     "title": "3.1 Pre-training BERT",
+     "node_id": "0007",
+     "start_index": 4,
+     "end_index": 4
+    },
+    {
+     "title": "Task #2: Next Sentence Prediction (NSP)",
+     "node_id": "0008",
+     "start_index": 4,
+     "end_index": 5
+    },
+    {
+     "title": "3.2 Fine-tuning BERT",
+     "node_id": "0009",
+     "start_index": 5,
+     "end_index": 5
+    }
+   ]
+  },
+  {
+   "title": "4 Experiments",
+   "node_id": "0010",
+   "start_index": 5,
+   "end_index": 7,
+   "nodes": [
+    {
+     "title": "4.1 GLUE",
+     "node_id": "0011",
+     "start_index": 5,
+     "end_index": 6
+    },
+    {
+     "title": "4.2 SQuAD v1.1",
+     "node_id": "0012",
+     "start_index": 6,
+     "end_index": 7
+    },
+    {
+     "title": "4.3 SQuAD v2.0",
+     "node_id": "0013",
+     "start_index": 7,
+     "end_index": 7
+    },
+    {
+     "title": "4.4 SWAG",
+     "node_id": "0014",
+     "start_index": 7,
+     "end_index": 7
+    }
+   ]
+  },
+  {
+   "title": "5 Ablation Studies",
+   "node_id": "0015",
+   "start_index": 7,
+   "end_index": 9,
+   "nodes": [
+    {
+     "title": "5.1 Effect of Pre-training Tasks",
+     "node_id": "0016",
+     "start_index": 8,
+     "end_index": 8,
+     "nodes": [
+      {
+       "title": "No NSP",
+       "node_id": "0017",
+       "start_index": 8,
+       "end_index": 8
+      },
+      {
+       "title": "LTR & No NSP",
+       "node_id": "0018",
+       "start_index": 8,
+       "end_index": 8
+      }
+     ]
+    },
+    {
+     "title": "5.2 Effect of Model Size",
+     "node_id": "0019",
+     "start_index": 8,
+     "end_index": 9
+    },
+    {
+     "title": "5.3 Feature-based Approach with BERT",
+     "node_id": "0020",
+     "start_index": 9,
+     "end_index": 9
+    }
+   ]
+  },
+  {
+   "title": "6 Conclusion",
+   "node_id": "0021",
+   "start_index": 9,
+   "end_index": 9
+  },
+  {
+   "title": "References",
+   "node_id": "0022",
+   "start_index": 10,
+   "end_index": 12
+  },
+  {
+   "title": "A Additional Details for BERT",
+   "node_id": "0023",
+   "start_index": 12,
+   "end_index": 14,
+   "nodes": [
+    {
+     "title": "A.1 Illustration of the Pre-training Tasks",
+     "node_id": "0024",
+     "start_index": 12,
+     "end_index": 13
+    },
+    {
+     "title": "A.2 Pre-training Procedure",
+     "node_id": "0025",
+     "start_index": 13,
+     "end_index": 13
+    },
+    {
+     "title": "A.3 Fine-tuning Procedure",
+     "node_id": "0026",
+     "start_index": 13,
+     "end_index": 14
+    },
+    {
+     "title": "A.4 Comparison of BERT, ELMo ,and OpenAI GPT",
+     "node_id": "0027",
+     "start_index": 14,
+     "end_index": 14
+    },
+    {
+     "title": "A.5 Illustrations of Fine-tuning on Different Tasks",
+     "node_id": "0028",
+     "start_index": 14,
+     "end_index": 14
+    }
+   ]
+  },
+  {
+   "title": "B Detailed Experimental Setup",
+   "node_id": "0029",
+   "start_index": 14,
+   "end_index": 16,
+   "nodes": [
+    {
+     "title": "B.1 Detailed Descriptions for the GLUE Benchmark Experiments.",
+     "node_id": "0030",
+     "start_index": 14,
+     "end_index": 16,
+     "nodes": [
+      {
+       "title": "MNLI",
+       "node_id": "0031",
+       "start_index": 14,
+       "end_index": 14
+      },
+      {
+       "title": "QNLI",
+       "node_id": "0032",
+       "start_index": 14,
+       "end_index": 15
+      },
+      {
+       "title": "STS-B",
+       "node_id": "0033",
+       "start_index": 15,
+       "end_index": 15
+      },
+      {
+       "title": "MRPC",
+       "node_id": "0034",
+       "start_index": 15,
+       "end_index": 15
+      },
+      {
+       "title": "WNLI",
+       "node_id": "0035",
+       "start_index": 15,
+       "end_index": 16
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "C Additional Ablation Studies",
+   "node_id": "0036",
+   "start_index": 16,
+   "end_index": 16,
+   "nodes": [
+    {
+     "title": "C.1 Effect of Number of Training Steps",
+     "node_id": "0037",
+     "start_index": 16,
+     "end_index": 16
+    },
+    {
+     "title": "C.2 Ablation for Different Masking Procedures",
+     "node_id": "0038",
+     "start_index": 16,
+     "end_index": 16
+    }
+   ]
+  }
+ ],
+ "page_text_sha256": [
+  "7efdd7dc4d6de383b42ccd73f78f2f79e187b9fbde7ca12160a155d41252d30c",
+  "fd6e29e040c28b36987ec75ce05440ca07a328ea1421ac2169acc819cf6f59a9",
+  "bd5e3dac9f87586c12c943bf713c9807473a76d81ae0b3cabdcec37be353e3a7",
+  "68935ccfe66e1fb56c0720d777852a747cddcf1b597d9fd14b907833921551ad",
+  "2c1739e08b85e40ce51bcb7be6496c02f2f4a1fe98aeefada136ac46dfe3f2e6",
+  "5f9201b7aac3fe101c984e58f328fc65a443d6ef30b04845365d2a4f9ab6899b",
+  "42fa3bdf331221542f690eedb98321cc1cba9d8fac756f8a82b983ec1030841a",
+  "c72350638bbdeee9c5cb5a64bb3f2922f63042cfa614ffc2bcae8d3a1cc0e14c",
+  "f587ce2664b93f05d16e48eeca5981cfc67b0ead7242346fde39081a8a425b0b",
+  "5f7006c8ab06a64684b3fe9b2cfe7dcf9cea7bf2dab329866c0e9e0914a319f4",
+  "2420cb78f4d7ba2a22f549c5685ba75ced20f1287ebab9f4de08d74c8496fe73",
+  "7407653702375a676f1c785f6de9fe7c87f80bc4a0f781331189166bb1f75b83",
+  "d216822bb911da20289aa995600a99f020ef0e6d2328efc3b150ea14ef271569",
+  "781f8cadb44ec0d4da9fa11e078061d78fdc0cb30577c766834b2608b4312c51",
+  "5366d9c6086c90e84b1d68c366ab40c3f5624f1fe70d8b43410f28a8d00b0094",
+  "050bb4f928e76b2c31c62ea203fe5da7503438d8099e36f860fd139ed5ac713c"
+ ],
+ "page_text_len": [
+  3964,
+  4535,
+  3702,
+  4866,
+  3876,
+  4464,
+  3720,
+  4489,
+  4127,
+  4549,
+  4773,
+  3897,
+  3707,
+  4083,
+  2353,
+  3128
+ ],
+ "page_view_boxes": [
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ],
+  [
+   0.0,
+   0.0,
+   595.276,
+   841.89
+  ]
+ ]
+}

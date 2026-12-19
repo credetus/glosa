@@ -1,0 +1,1091 @@
+{
+ "name": "uscons.pdf",
+ "pdf_sha256": "7f29c4a79e310cc7bcee5f3fd07fb1367e463bd4530fa5d854ebdd4fd4402e57",
+ "config": "stock",
+ "reference": "pageindex 0.8.13",
+ "call": "pageindex.flash.main.extract_toc(path, workers=1, use_embedded_toc=...)",
+ "pypdfium2": "5.15.2",
+ "pdfium": "159.0.8149.0@sourcebuild-toolchained",
+ "use_embedded_toc": true,
+ "page_count": 85,
+ "toc_source": "detected",
+ "doc_title": "UNITED STATES",
+ "has_abstract_or_references_section": false,
+ "pages_parsed_with_pypdf2": 85,
+ "structure": [
+  {
+   "title": "House Doc. 110–50",
+   "node_id": "0000",
+   "start_index": 2,
+   "end_index": 2
+  },
+  {
+   "title": "CONTENTS",
+   "node_id": "0001",
+   "start_index": 3,
+   "end_index": 6
+  },
+  {
+   "title": "HISTORICAL NOTE",
+   "node_id": "0002",
+   "start_index": 6,
+   "end_index": 6
+  },
+  {
+   "title": "CONSTITUTION OF THE UNITED STATES 1",
+   "node_id": "0003",
+   "start_index": 7,
+   "end_index": 23,
+   "nodes": [
+    {
+     "title": "ARTICLE I.",
+     "node_id": "0004",
+     "start_index": 7,
+     "end_index": 12
+    },
+    {
+     "title": "ARTICLE II.",
+     "node_id": "0005",
+     "start_index": 12,
+     "end_index": 14
+    },
+    {
+     "title": "ARTICLE III.",
+     "node_id": "0006",
+     "start_index": 14,
+     "end_index": 15
+    },
+    {
+     "title": "ARTICLE IV.",
+     "node_id": "0007",
+     "start_index": 15,
+     "end_index": 15
+    },
+    {
+     "title": "ARTICLE V.",
+     "node_id": "0008",
+     "start_index": 15,
+     "end_index": 16
+    },
+    {
+     "title": "ARTICLE VI.",
+     "node_id": "0009",
+     "start_index": 16,
+     "end_index": 16
+    },
+    {
+     "title": "ARTICLE VII.",
+     "node_id": "0010",
+     "start_index": 16,
+     "end_index": 19
+    },
+    {
+     "title": "ARTICLE [I.] 13",
+     "node_id": "0011",
+     "start_index": 19,
+     "end_index": 19
+    },
+    {
+     "title": "ARTICLE [V.]",
+     "node_id": "0012",
+     "start_index": 19,
+     "end_index": 20
+    },
+    {
+     "title": "ARTICLE [X.]",
+     "node_id": "0013",
+     "start_index": 20,
+     "end_index": 22
+    },
+    {
+     "title": "ARTICLE XIV.",
+     "node_id": "0014",
+     "start_index": 22,
+     "end_index": 23
+    }
+   ]
+  },
+  {
+   "title": "ARTICLE XV.",
+   "node_id": "0015",
+   "start_index": 24,
+   "end_index": 24
+  },
+  {
+   "title": "ARTICLE XVI.",
+   "node_id": "0016",
+   "start_index": 24,
+   "end_index": 34,
+   "nodes": [
+    {
+     "title": "seven years from the date of the submission hereof to the States by the Congress.",
+     "node_id": "0017",
+     "start_index": 26,
+     "end_index": 34,
+     "nodes": [
+      {
+       "title": "PROPOSAL AND RATIFICATION",
+       "node_id": "0018",
+       "start_index": 26,
+       "end_index": 26
+      },
+      {
+       "title": "PROPOSAL AND RATIFICATION",
+       "node_id": "0019",
+       "start_index": 26,
+       "end_index": 27
+      },
+      {
+       "title": "PROPOSAL AND RATIFICATION",
+       "node_id": "0020",
+       "start_index": 27,
+       "end_index": 28
+      },
+      {
+       "title": "PROPOSAL AND RATIFICATION",
+       "node_id": "0021",
+       "start_index": 28,
+       "end_index": 28
+      },
+      {
+       "title": "PROPOSAL AND RATIFICATION",
+       "node_id": "0022",
+       "start_index": 29,
+       "end_index": 29
+      },
+      {
+       "title": "CERTIFICATION OF VALIDITY",
+       "node_id": "0023",
+       "start_index": 29,
+       "end_index": 29
+      },
+      {
+       "title": "PROPOSAL AND RATIFICATION",
+       "node_id": "0024",
+       "start_index": 29,
+       "end_index": 30
+      },
+      {
+       "title": "CERTIFICATION OF VALIDITY",
+       "node_id": "0025",
+       "start_index": 30,
+       "end_index": 30
+      },
+      {
+       "title": "PROPOSAL AND RATIFICATION",
+       "node_id": "0026",
+       "start_index": 30,
+       "end_index": 30
+      },
+      {
+       "title": "CERTIFICATION OF VALIDITY",
+       "node_id": "0027",
+       "start_index": 30,
+       "end_index": 31
+      },
+      {
+       "title": "PROPOSAL AND RATIFICATION",
+       "node_id": "0028",
+       "start_index": 31,
+       "end_index": 32
+      },
+      {
+       "title": "CERTIFICATION OF VALIDITY",
+       "node_id": "0029",
+       "start_index": 32,
+       "end_index": 32
+      },
+      {
+       "title": "PROPOSAL AND RATIFICATION",
+       "node_id": "0030",
+       "start_index": 32,
+       "end_index": 32
+      },
+      {
+       "title": "CERTIFICATION OF VALIDITY",
+       "node_id": "0031",
+       "start_index": 32,
+       "end_index": 32
+      },
+      {
+       "title": "PROPOSAL AND RATIFICATION",
+       "node_id": "0032",
+       "start_index": 32,
+       "end_index": 33
+      },
+      {
+       "title": "CERTIFICATION OF VALIDITY",
+       "node_id": "0033",
+       "start_index": 33,
+       "end_index": 34
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "PROPOSED AMENDMENTS TO THE CONSTITUTION NOT RATIFIED BY THE STATES",
+   "node_id": "0034",
+   "start_index": 35,
+   "end_index": 38
+  },
+  {
+   "title": "INDEX TO THE CONSTITUTION AND AMENDMENTS",
+   "node_id": "0035",
+   "start_index": 39,
+   "end_index": 43
+  },
+  {
+   "title": "Continued",
+   "node_id": "0036",
+   "start_index": 44,
+   "end_index": 63,
+   "nodes": [
+    {
+     "title": "Consent of the other",
+     "node_id": "0037",
+     "start_index": 47,
+     "end_index": 51
+    },
+    {
+     "title": "Domestic violence",
+     "node_id": "0038",
+     "start_index": 51,
+     "end_index": 54
+    },
+    {
+     "title": "Executive departments",
+     "node_id": "0039",
+     "start_index": 54,
+     "end_index": 54
+    },
+    {
+     "title": "Executive of a State",
+     "node_id": "0040",
+     "start_index": 54,
+     "end_index": 54
+    },
+    {
+     "title": "Expel a member",
+     "node_id": "0041",
+     "start_index": 54,
+     "end_index": 54
+    },
+    {
+     "title": "Extraordinary occasions",
+     "node_id": "0042",
+     "start_index": 54,
+     "end_index": 54
+    },
+    {
+     "title": "Form of government",
+     "node_id": "0043",
+     "start_index": 54,
+     "end_index": 55
+    },
+    {
+     "title": "Freedom of speech or the press",
+     "node_id": "0044",
+     "start_index": 55,
+     "end_index": 55
+    },
+    {
+     "title": "General welfare",
+     "node_id": "0045",
+     "start_index": 55,
+     "end_index": 55
+    },
+    {
+     "title": "Good behavior",
+     "node_id": "0046",
+     "start_index": 55,
+     "end_index": 55
+    },
+    {
+     "title": "Grand jury",
+     "node_id": "0047",
+     "start_index": 55,
+     "end_index": 58
+    },
+    {
+     "title": "Income taxes",
+     "node_id": "0048",
+     "start_index": 58,
+     "end_index": 60
+    },
+    {
+     "title": "Just compensation",
+     "node_id": "0049",
+     "start_index": 60,
+     "end_index": 62
+    },
+    {
+     "title": "Meeting of Congress",
+     "node_id": "0050",
+     "start_index": 62,
+     "end_index": 63
+    }
+   ]
+  },
+  {
+   "title": "Continued",
+   "node_id": "0051",
+   "start_index": 64,
+   "end_index": 83,
+   "nodes": [
+    {
+     "title": "President pro tempore",
+     "node_id": "0052",
+     "start_index": 69,
+     "end_index": 71
+    },
+    {
+     "title": "Public use",
+     "node_id": "0053",
+     "start_index": 71,
+     "end_index": 71
+    },
+    {
+     "title": "Qualification for office",
+     "node_id": "0054",
+     "start_index": 71,
+     "end_index": 75
+    },
+    {
+     "title": "Right of petition",
+     "node_id": "0055",
+     "start_index": 75,
+     "end_index": 75
+    },
+    {
+     "title": "Right to keep and bear arms",
+     "node_id": "0056",
+     "start_index": 75,
+     "end_index": 75
+    },
+    {
+     "title": "Rules of the common law",
+     "node_id": "0057",
+     "start_index": 75,
+     "end_index": 75
+    },
+    {
+     "title": "Senate of the United States",
+     "node_id": "0058",
+     "start_index": 75,
+     "end_index": 80
+    },
+    {
+     "title": "Supreme Court",
+     "node_id": "0059",
+     "start_index": 80,
+     "end_index": 82
+    },
+    {
+     "title": "Two-thirds",
+     "node_id": "0060",
+     "start_index": 82,
+     "end_index": 82
+    },
+    {
+     "title": "Two years",
+     "node_id": "0061",
+     "start_index": 82,
+     "end_index": 83
+    }
+   ]
+  },
+  {
+   "title": "Continued",
+   "node_id": "0062",
+   "start_index": 84,
+   "end_index": 85
+  }
+ ],
+ "page_text_sha256": [
+  "d4c3564ad8f5684f1835fccf167bb43c12eafe5278b9343623efe0c9f6cf3a3c",
+  "93ca2c762a1530cc24bbee79407a2ef089acfd125692088972e5e181f6f26523",
+  "a792122aca2fe5d9957eb7f8835bdc1cc68b1bd91edd1ff20e1b6687f2d5c00d",
+  "9b5242b994fef8cc8e3f5eb47974b43c6f0fb4e722bc5a035acb74c4202a7fe5",
+  "65c72cf1e3108aa490cccc12e76007fc1e2492a1daf2042ad7293ee80b46479b",
+  "9a0ad6798c6842ebb5589880ac17f06c6acfe57fa9e1733a4ce45edccd9ecbc4",
+  "87c82436424fcde6af3536ba2fc55337628f8db012b76a0064ad1d4489c1ac5e",
+  "2f1e8e084b52368e1c2b51036ca7c2549ae314aa85e0968bc6564884c0c4a94a",
+  "a705d77b9924031fff64ca0e5e9755189f62d8142f8c3415440c2a93310cc6fb",
+  "2e3a1295bbcd1921d972911b08d7662e4eb8a31cc540dcf0ca07bd3d6dfe2297",
+  "ca95892ca565ffc54c7428a5e9a843a8a4c0abaa921b31be159a49c725e5a023",
+  "59b2015a8aa805f292adf047d6cdcf74b3f0ccf51b51bd3e1f47c4c88c7146fe",
+  "b3f9c79b4cd231dc3b39d3a361df53f7790b95970b08ede601a599c1329d8b79",
+  "ab2c4d82c6700c365511845431c1e5cd17ba51fedd57c7e87681259550865747",
+  "e3d26c607886f5aa1d6ff56db681dce43c8c129b98e674c4b5acc4f7e67504f5",
+  "3262c0a8b01d06e7c142cc76da43893f709430e4ad40718f9b3d62825a760026",
+  "aca09b85a515e9c35748c4e4c7df2b768cacdfb587ddc175262a597e0644dbec",
+  "0b4e1a5d595d6f117e7d7d20fb3234d10c943260e6c1f8ed2b6e076503cbd999",
+  "45231b12b1d39c9aa7af42c4aae8f364c453361a7ce527c67830f76cd3bde9a9",
+  "30b5963926cb5d0ba4d3c1da43e263e2ed9d4b2ea6fcd76addbea5bd30fd53a3",
+  "4be22a4b014c30e17799f3e37287861beee37bc7a3208d39b8dbabd827f5f4b7",
+  "bc8a2ce3cdabacd7e726c0bfd4ee6be9b6ec61a9eecd7d57ed6a4daeb354587c",
+  "494291cc49fa45df096b75585f7a87106e3452b87c7fc4112317e4698576efdd",
+  "b1a8f6bf8551a4ccf730baafa719413f93a500e2cf21590a4016488bdaa4b9ca",
+  "377c038ec701d504e33490d16868480007d8a536e1d81e4699e9c2fca2036486",
+  "58c5f9f64986acccc147a4aaa8544524c0e0ce94203d4d053b672d64cabef6e4",
+  "5e75a4089a47040d2cbc67bbfd7c20f41d09c2a560cae326dcb64034ed525313",
+  "3ffd74f32757a441d52f6fbab96ca0bd4cbb4904c65ff2b978111974cef5707a",
+  "ef3943fdc92c4723babb537a5465629ed53438c3c67a7a73d62fa0b044991b95",
+  "7d3bba5029532e2004db3da19e278b6dbf2d1c247fd6ed8e59dda2107375b2fb",
+  "971c0ff15cd89d969fc27afdea71f54aa821b4cb1a3920abe52e8522d3c194bf",
+  "2c6da83ca01ee3c0acc16c4e056893f7a8bb7a2abf52167b819890512ce0cb2c",
+  "9bf7291af533012b1a8bec8bb9adaf298e148d903ed29688e886d08774e4ca16",
+  "9a6b64d37c5f78bf7a6368aee13c858afc72ed6f9335292f043c7e1a6bee8ea5",
+  "8d420d3499460e8fd0f095ddf0361cd81d3d1425f6698818b273487c621ae5fb",
+  "e53c58ffb5b887a99beb87a39c74d394c75f4466591e58177267e95b8a982e38",
+  "8a5a58c6e31e3ce84d35ce1dff3921f39c6ec684e721bb8da3182fce88c6a895",
+  "273cb60d5b105e8c3e857d84bf51ab59b36d2a2270cb4ec2cf71c103fb5e6126",
+  "cc63538132ddefd6cea025c2567c8636fd61001714d75ab1f907cf454d1ce471",
+  "77679105868623cd1e880942882e035ca87c64e15e5188ac15eec67c5f36954f",
+  "92fe12beb1d8fc71f372f8026c45f1d683ea3c6f45b447185e0d07712cb3fd4e",
+  "3260a07e59adbb196b470656209aaee1ef77a98dee244cda5dcbf5fc9848d746",
+  "4687d49ca1df96c2b1d26b550a528311d5534ab32990f36869f32431a806a124",
+  "b3958c081a712ecec11429c5b2d8817972ccfd1578c04532c3dec8bba7036aec",
+  "bb0bef96fed5d2d605f1a20e4fa7ca010550504ddc5f6d95e3c2b91292313cf4",
+  "3e22ed033d74901547696ce8043d8c3454bb7e90b9af9d24210901429171903b",
+  "2bd532db415caa73b2184e6f8e22ef6bbc67187106bf7e3a9280236e90f350ab",
+  "9d41250a5db7daf93d7726568069d3e87aa20b24bf8dc00ecbafeb8a0959ec8d",
+  "79d5e758692d06d7e2e3bfbf62ccd9503c38a9a3e08b531c6b37cd8090fcde12",
+  "ad382443ab34ce427858d2e7eb7c11563a9cad65d3c4371f21e15fb062752c18",
+  "c545a8b8af6a7965f43735fdea53eed4110b534e8dd678f52837aaf11b947048",
+  "90eeb1aa945692ad18fbd2e7376c39d3232d16fa313429d05637fa5a28af52a5",
+  "b281dde7fecd12b6a8e9b0f91ed37a205a9e6d78d3141620eb4f571946127461",
+  "fb916e65cc25d9f28be8fb74d4f420b06c2688db750b2a59d9d1a193ae51ca8d",
+  "0796bb9952a99ff16623c8130a40bdd83e2b7e983ed41f17edf72abf1e70b843",
+  "5d24349b0d3d0c30b5b700b6e0eb58f593cd999e1a3789364a5fa6ca0f1cab56",
+  "d21612f58014a75b2dce083d9f3b81fe0f3c41dba011617763d7f123bc374dc2",
+  "6d079680c73b1deeffcd12614e65aed354e88955e092f955843f33499dd9c5ed",
+  "01c6b2cb1ee1c9cd8d4156699e7579d62513a69b1fb696d3812bdfcdc30ae9ba",
+  "897346aa6a270fd49d2888940053922b94233cc3555eac7eaa18e353829b774c",
+  "638489520c685c029065d6cb5a70189ea77d06c24550a6b855375ef55a77197c",
+  "5ae1f6bc8cc108ade4452cff672b7a143bbfa69bfb64c2b0f092b51df0e4ca31",
+  "f5987cdf071e3649592981d1a77ded34a9f28c4bb79d7e017bb58820ae8f8b88",
+  "2c8f28b20bcda0f5c4327d305e3c5d0f60eadd377766a289fdb1eb789557db4d",
+  "6f0bbe72ab1dac2fb32b7bb9b08d9aca0a72b959ef8d1d65d3cd9c9f82c8a37c",
+  "4a78edfd785cdb4305f393f4e7134db372479715171f2a57e70068233baa62b7",
+  "2ea2434fecca18a0f00480feb029886a1396350b891b8b9688c5cbcb0f4f4382",
+  "f74adac69210c7efe98619dcde1de37a1978157a88b38cdcb92368f11861096d",
+  "d425d40d93e83347673f7ab77bfd929b21c3e84a17b4b6d0482ed598922c8be1",
+  "fe550ba93b991b92909258e23cbcc75c78ebadbe419087ab3b01fdd1480af755",
+  "109b7160983037d67cb34efd42c626c9f5674c86ba9b0f0cc478b941290a2200",
+  "c7ccf652f200379b255572dc5374a6d57159a490001570d974225e6517cc1e01",
+  "31310a8423d047f72ae50f6cbe68e1505f7c4214018977719d28932cfe823c9b",
+  "ca026fbaf560dded744fbc07099ca6794504c6ad715a92ddf973500f1f55f665",
+  "5a7dd08b1c51929e25b5ed37b3568097057f20704a05e5b32eb1241eb8f1d930",
+  "8e75fe9c819184ab792140fde43255aac6294a763ed841aa55f0fae5e39c3eee",
+  "1ba0d6bfd4c17e75b446d85c790d4c6a736e3bcf658ea39ed4b20cc4c78eac98",
+  "c8e3d4848b06b3cf282810d4d2f3e084ad137e1d680ff1637c540764edf3b29c",
+  "497fba7896535f0495e67d38548b777f8af464a769a4523663e0f148902fc480",
+  "b4231773b900e0e4901c30556c42ff69c3dcd2b0caf79152ea05fe6eda2fba4b",
+  "0f700883f1c87030b73a63b66d1885c1b3fd202264d040cd0feedfc8289a42eb",
+  "50e10c7bf9334eba651d4b1860321f5bb7b0192f29749b4ed6614dc098fd36c3",
+  "0baa674cd487564333119b837e313bda60bacbc61da07e6e50a03f844cdb49da",
+  "2eebefcfdc52419f1cad15925f44920fc36f99d0aee7557cf7c64b2e6cc89f1a",
+  "7d3b7f9e816991358e374ab413376ba3e81c6fb97b342acbcfe761af31271c11"
+ ],
+ "page_text_len": [
+  751,
+  551,
+  736,
+  165,
+  3076,
+  1682,
+  4534,
+  4277,
+  3334,
+  3422,
+  3097,
+  3308,
+  3408,
+  3297,
+  3017,
+  2236,
+  969,
+  147,
+  2702,
+  2740,
+  3675,
+  3728,
+  4073,
+  4289,
+  3587,
+  4540,
+  3917,
+  3659,
+  4068,
+  3495,
+  3886,
+  3635,
+  2058,
+  147,
+  3184,
+  3527,
+  2303,
+  147,
+  3861,
+  4444,
+  4426,
+  4257,
+  4050,
+  4463,
+  4271,
+  4179,
+  4069,
+  4438,
+  4652,
+  4385,
+  4517,
+  4011,
+  4414,
+  4226,
+  3982,
+  3838,
+  4347,
+  4368,
+  4131,
+  4171,
+  4455,
+  4227,
+  4249,
+  4067,
+  4034,
+  4528,
+  4260,
+  3965,
+  4099,
+  4466,
+  4161,
+  4074,
+  4477,
+  4342,
+  4204,
+  3923,
+  3925,
+  4138,
+  4454,
+  4298,
+  4452,
+  4130,
+  4345,
+  4237,
+  3462
+ ],
+ "page_view_boxes": [
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ],
+  [
+   0.0,
+   0.0,
+   612.0,
+   792.0
+  ]
+ ]
+}

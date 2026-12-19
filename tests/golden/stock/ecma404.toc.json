@@ -1,0 +1,219 @@
+{
+ "name": "ecma404.pdf",
+ "pdf_sha256": "760a6f77c38172f4de333412292eaed092f33852592ca0cce9b7535a6e415fcf",
+ "config": "stock",
+ "reference": "pageindex 0.8.13",
+ "call": "pageindex.flash.main.extract_toc(path, workers=1, use_embedded_toc=...)",
+ "pypdfium2": "5.15.2",
+ "pdfium": "159.0.8149.0@sourcebuild-toolchained",
+ "use_embedded_toc": true,
+ "page_count": 16,
+ "toc_source": "detected",
+ "doc_title": "The JSON Data Interchange Syntax",
+ "has_abstract_or_references_section": true,
+ "pages_parsed_with_pypdf2": 16,
+ "structure": [
+  {
+   "title": "Introduction",
+   "node_id": "0000",
+   "start_index": 5,
+   "end_index": 14,
+   "nodes": [
+    {
+     "title": "1 Scope",
+     "node_id": "0001",
+     "start_index": 9,
+     "end_index": 9
+    },
+    {
+     "title": "2 Conformance",
+     "node_id": "0002",
+     "start_index": 9,
+     "end_index": 9
+    },
+    {
+     "title": "3 Normative References",
+     "node_id": "0003",
+     "start_index": 9,
+     "end_index": 9
+    },
+    {
+     "title": "4 JSON Text",
+     "node_id": "0004",
+     "start_index": 10,
+     "end_index": 10
+    },
+    {
+     "title": "5 JSON Values",
+     "node_id": "0005",
+     "start_index": 10,
+     "end_index": 10
+    },
+    {
+     "title": "6 Objects",
+     "node_id": "0006",
+     "start_index": 11,
+     "end_index": 11
+    },
+    {
+     "title": "7 Arrays",
+     "node_id": "0007",
+     "start_index": 11,
+     "end_index": 11
+    },
+    {
+     "title": "8 Numbers",
+     "node_id": "0008",
+     "start_index": 11,
+     "end_index": 12
+    },
+    {
+     "title": "9 String",
+     "node_id": "0009",
+     "start_index": 12,
+     "end_index": 14
+    }
+   ]
+  },
+  {
+   "title": "Bibliography",
+   "node_id": "0010",
+   "start_index": 15,
+   "end_index": 16
+  }
+ ],
+ "page_text_sha256": [
+  "7d0054c8bf84bafe728566ffa78346163e9dd4d3caa55b784bc788824f9ba7e8",
+  "5571b942dc490b67864dccb17d61d2c36a7db8cc1be1122b9710fdc25aefddcc",
+  "9ccfc142ae8b3a825425d434aa74ff4b7586f1ad9927ac614572b5734bc87883",
+  "9b7e0a6ecf92a33c4021b12ad7079013469b8d856bc43e5cc055d2fd1261d808",
+  "060eeb7d3219303c6302bc9d2ddf27fc7e33adf1d725b40c6cce34eb62e06478",
+  "56fe796743b17b6f6429081fd3c423fe90e020603fa346ccb6fad7b9548ba6d5",
+  "d3439de03fc6c3fabd21d970a2c4ba56325f009c218c0bad756b9147692dbcf2",
+  "3322b37982055042c002460fa7b54f3fa684e0600d9a1e54b497418d6061c4ce",
+  "dd6a6d18b66179e4bf5e0c810cbb080effaaba9d9c8bfcd188cfd23f883a5e22",
+  "72e6013fc684e03b1e784dfcf44a0663207e8b0d74d4102250a304015f6453a2",
+  "4dad730ca1e4cceba7c19616064d3134c691b090098baae57ff42d8d1f2128ec",
+  "a39f417ccc5a43a2525253fdd41e66cc4219eb991ea9d81f7b2401d3ce2196a8",
+  "9129a332dbffe8ee9ab8ea5dd0bf61828f1f4d4ac81ba63432c5382d211364eb",
+  "5d8ded5ab875e37fcc6620136afa9ba4400e43f8f7112c8a9be067f1c579dd60",
+  "f9390769cf6e97c2b2aafef019bce16481edfd185aed3b3bfb3c2b142bb7e159",
+  "fee4eb7740384a13033a137e09c23dfaf69420059ad41a6de4b4697ca55d69d8"
+ ],
+ "page_text_len": [
+  126,
+  54,
+  1449,
+  28,
+  3620,
+  145,
+  2016,
+  28,
+  2896,
+  1041,
+  1418,
+  1463,
+  1187,
+  27,
+  169,
+  25
+ ],
+ "page_view_boxes": [
+  [
+   0.0,
+   0.0,
+   595.32,
+   842.0399780273438
+  ],
+  [
+   0.0,
+   0.0,
+   595.32,
+   842.0399780273438
+  ],
+  [
+   0.0,
+   0.0,
+   595.32,
+   841.9199829101562
+  ],
+  [
+   0.0,
+   0.0,
+   595.32,
+   841.9199829101562
+  ],
+  [
+   0.0,
+   0.0,
+   595.32,
+   841.9199829101562
+  ],
+  [
+   0.0,
+   0.0,
+   595.32,
+   841.9199829101562
+  ],
+  [
+   0.0,
+   0.0,
+   595.32,
+   841.9199829101562
+  ],
+  [
+   0.0,
+   0.0,
+   595.32,
+   841.9199829101562
+  ],
+  [
+   0.0,
+   0.0,
+   595.32,
+   841.9199829101562
+  ],
+  [
+   0.0,
+   0.0,
+   595.32,
+   841.9199829101562
+  ],
+  [
+   0.0,
+   0.0,
+   595.32,
+   841.9199829101562
+  ],
+  [
+   0.0,
+   0.0,
+   595.32,
+   841.9199829101562
+  ],
+  [
+   0.0,
+   0.0,
+   595.32,
+   841.9199829101562
+  ],
+  [
+   0.0,
+   0.0,
+   595.32,
+   841.9199829101562
+  ],
+  [
+   0.0,
+   0.0,
+   595.32,
+   841.9199829101562
+  ],
+  [
+   0.0,
+   0.0,
+   595.32,
+   841.9199829101562
+  ]
+ ]
+}
