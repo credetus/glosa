@@ -1011,6 +1011,14 @@ def test_import_chat_is_light():
     assert out.stdout.strip() == ""
 
 
+def test_too_deep_tool_call_arguments_stay_raw():
+    from glosa.chat import _parse_arguments
+
+    deep = '{"a": ' + "[" * 600 + "]" * 600 + "}"  # parses with Python's own limits
+    assert _parse_arguments(deep) == deep
+    assert _parse_arguments('{"a": [1]}') == {"a": [1]}
+
+
 # --------------------------------------------------------------------------- hostile models
 
 

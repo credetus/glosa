@@ -7,6 +7,7 @@ import time
 import pytest
 
 from glosa.llm import parse_json, parse_json_object
+from glosa.llm.json import loads_bounded, nesting_exceeds
 
 
 @pytest.mark.parametrize(
@@ -133,6 +134,57 @@ def test_deep_nesting_is_bounded():
     assert parse_json(deep) is None  # no RecursionError, just failure
     ok = "[" * 50 + "1" + "]" * 50
     assert parse_json(ok) is not None
+
+
+def _nested(depth: int, kind: str) -> str:
+    opener, closer = ("[", "]") if kind == "array" else ('{"a": ', "}")
+    return opener * depth + "1" + closer * depth
+
+
+def _depth(value: object) -> int:
+    deepest, stack = 0, [(value, 1)]
+    while stack:
+        v, d = stack.pop()
+        if isinstance(v, (list, dict)):
+            deepest = max(deepest, d)
+            stack.extend((c, d + 1) for c in (v.values() if isinstance(v, dict) else v))
+    return deepest
+
+
+@pytest.mark.parametrize("kind", ["array", "object"])
+def test_nesting_limit_is_explicit(kind: str) -> None:
+    # From Python 3.14 a RecursionError depends on the stack size (with a large
+    # stack 100,000 levels parse), so the 512-level limit is checked by glosa.
+    assert not nesting_exceeds(_nested(512, kind))
+    assert nesting_exceeds(_nested(513, kind))
+    assert _depth(loads_bounded(_nested(512, kind))) == 512
+    with pytest.raises(ValueError, match="nested deeper than 512"):
+        loads_bounded(_nested(513, kind))
+    with pytest.raises(ValueError, match="nested deeper than 512"):
+        loads_bounded(_nested(513, kind).encode())  # bytes, as a response body arrives
+    assert _depth(parse_json(_nested(512, kind))) == 512
+    for depth in (513, 600, 5000):
+        # parse_json may return a value found inside the reply, never one deeper than 512
+        found = parse_json(_nested(depth, kind))
+        assert found is None or _depth(found) <= 512
+    assert parse_json(_nested(600, kind)) is None
+
+
+def test_nesting_ignores_brackets_inside_strings() -> None:
+    text = '{"a": "' + "[" * 2000 + '", "b": "\\"' + "{" * 2000 + '"}'
+    assert not nesting_exceeds(text)
+    assert parse_json(text) == {"a": "[" * 2000, "b": '"' + "{" * 2000}
+    assert loads_bounded(text.encode("utf-16")) == parse_json(text)  # any encoding json.loads detects
+    assert nesting_exceeds("]" * 600 + "[" * 600)  # stray closers cannot buy extra depth
+
+
+def test_loads_bounded_matches_json_loads() -> None:
+    assert loads_bounded('{"a": [1, {"b": null}]}') == {"a": [1, {"b": None}]}
+    assert loads_bounded(bytearray(b"[1, 2]")) == [1, 2]
+    with pytest.raises(ValueError):
+        loads_bounded("{not json")
+    with pytest.raises(ValueError):
+        loads_bounded(b"\xff\xfe\xff")
 
 
 def test_large_garbage_is_fast():

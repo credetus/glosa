@@ -20,13 +20,14 @@ server's error body into a short, safe message.
 
 from __future__ import annotations
 
-import json
 import math
 import random
 import re
 import threading
 from collections.abc import Iterable, Mapping
 from typing import Any
+
+from .json import loads_bounded
 
 __all__ = [
     "CHAT_MAX_DELAY",
@@ -282,7 +283,7 @@ def error_detail(raw: bytes, reason: str = "") -> tuple[str, str]:
     """
     text = raw.decode("utf-8", "replace") if raw else ""
     try:
-        body = json.loads(text) if text.strip() else None
+        body = loads_bounded(text) if text.strip() else None
     except (ValueError, RecursionError):
         body = None
     message = ""

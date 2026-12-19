@@ -148,6 +148,17 @@ def test_iter_sse_json_done_and_bad_chunks(caplog):
     assert "{not json" not in caplog.text  # the data itself is never logged
 
 
+def test_iter_sse_json_skips_too_deep_chunks(caplog):
+    deep = b"[" * 600 + b"1" + b"]" * 600
+    raw = b'data: {"a": 1}\n\ndata: ' + deep + b"\n\ndata: [DONE]\n\n"
+    with caplog.at_level(logging.DEBUG, logger="glosa.llm"):
+        assert list(iter_sse_json([raw], max_line_bytes=10_000)) == [{"a": 1}, DONE]
+    # joined events decoded line by line take the same path
+    raw = b'data: {"a": 1}\ndata: ' + deep + b'\ndata: {"b": 2}\n\n'
+    assert list(iter_sse_json([raw], max_line_bytes=10_000)) == [{"a": 1}, {"b": 2}]
+    assert "malformed" in caplog.text
+
+
 def test_iter_sse_json_done_with_spaces():
     assert list(iter_sse_json([b"data:  [DONE] \n\n"], max_line_bytes=100)) == [DONE]
 

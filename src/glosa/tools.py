@@ -33,6 +33,7 @@ from contextlib import nullcontext
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from .errors import ConfigError, InvalidInputError, NotFoundError
+from .llm.json import loads_bounded
 from .text import scrub_surrogates
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -620,7 +621,7 @@ def _coerce(p: _Param, value: Any) -> Any:
     if p.coerce == "array":
         if isinstance(value, str) and value.lstrip().startswith("["):
             try:
-                value = json.loads(value)
+                value = loads_bounded(value)
             except (ValueError, RecursionError):
                 raise _ArgError(f"{p.name} must be an array") from None
         if not isinstance(value, (list, tuple)):
@@ -1041,7 +1042,7 @@ class ToolRunner:
                 raw = {}
             else:
                 try:
-                    raw = json.loads(text)
+                    raw = loads_bounded(text)
                 except (ValueError, RecursionError):
                     return _invalid_args(name, "the arguments are not valid JSON")
                 if raw is None:

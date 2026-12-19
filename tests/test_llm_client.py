@@ -441,6 +441,23 @@ def test_invalid_json_body_not_retried(mock_llm):
     assert "not valid JSON" in str(ei.value)
 
 
+def test_too_deep_json_body_is_invalid(mock_llm):
+    # 600 levels parse with Python's own limits; glosa's 512-level limit refuses them
+    client, _ = make(mock_llm)
+    deep = b'{"choices": ' + b"[" * 600 + b"]" * 600 + b"}"
+    mock_llm.enqueue({"status": 200, "raw": deep, "content_type": "application/json"})
+    with pytest.raises(LLMError) as ei:
+        client.complete(MSGS, model="m")
+    assert not ei.value.retryable and len(mock_llm.requests) == 1
+    assert "not valid JSON" in str(ei.value)
+    # an error body that deep is not decoded either, so its message is not reported
+    body = b'{"error": {"message": "decoded-marker"}, "x": ' + b"[" * 600 + b"]" * 600 + b"}"
+    mock_llm.enqueue({"status": 400, "raw": body, "content_type": "application/json"})
+    with pytest.raises(LLMError) as ei:
+        client.complete(MSGS, model="m")
+    assert ei.value.status_code == 400 and "decoded-marker" not in str(ei.value)
+
+
 # --------------------------------------------------------------------------- refused-field memo
 
 
@@ -1846,6 +1863,12 @@ def test_read_timeout_never_exceeds_total_timeout():
 # --------------------------------------------------------------------------- reference cycles
 
 
+@pytest.mark.skipif(
+    sys.version_info < (3, 11),
+    reason="Python 3.10's contextlib keeps a reference cycle when a generator is closed inside a "
+    "@contextmanager block (httpx's Response.iter_raw), so a streamed response is freed at the next "
+    "cyclic garbage collection instead; 3.11+ break the cycle",
+)
 def test_responses_are_freed_without_a_cyclic_gc(mock_llm):
     # httpx links Response -> BoundSyncStream -> Response; left alone, the cycle
     # pins the request body (the whole transcript) until a cyclic collection.

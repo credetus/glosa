@@ -34,6 +34,7 @@ from ..config import DEFAULT_LIMITS, RESERVED_BODY_KEYS, Backend, Limits, valida
 from ..errors import ConfigError, InvalidInputError, LLMError
 from ..text import scrub_surrogates
 from . import retry as _retry
+from .json import loads_bounded
 from .sse import (
     DONE,
     ChatResult,
@@ -770,7 +771,7 @@ class LLMClient:
             return asm.finish(done=done)
         raw = self._read_capped(resp, call)
         try:
-            body = json.loads(raw)
+            body = loads_bounded(raw)
         except (ValueError, RecursionError):
             body = _INVALID
         del raw

@@ -39,6 +39,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 
 from .config import RESERVED_BODY_KEYS
 from .errors import ConfigError, GlosaError, InvalidInputError, LLMError
+from .llm.json import loads_bounded
 from .llm.usage import Usage
 from .text import clip
 
@@ -571,7 +572,7 @@ def _parse_arguments(raw: str) -> dict[str, Any] | str:
     if not raw:
         return raw
     try:
-        value = json.loads(raw)
+        value = loads_bounded(raw)
     except (ValueError, RecursionError):
         return raw
     return value if isinstance(value, dict) else raw

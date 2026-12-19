@@ -13,13 +13,15 @@ import json
 import re
 from typing import Any
 
-__all__ = ["parse_json", "parse_json_object"]
+__all__ = ["loads_bounded", "nesting_exceeds", "parse_json", "parse_json_object"]
 
 # Candidate slices tried per source text; bounds the work on adversarial input.
 _MAX_CANDIDATES = 8
 # Fenced blocks looked at per reply.
 _MAX_FENCES = 4
-# Nesting deeper than this is not a plausible model reply.
+# Nesting deeper than this is not a plausible model reply or server response.
+# It is checked explicitly: Python's own limit is no bound, because from 3.14
+# it depends on the stack size (with a large stack, 100,000 levels parse).
 _MAX_DEPTH = 512
 
 _FENCE = re.compile(r"```[ \t]*(?:[A-Za-z0-9_+-]*)[ \t]*\r?\n?(.*?)(?:```|\Z)", re.S)
@@ -41,7 +43,55 @@ _PY_LITERALS = {"None": "null", "True": "true", "False": "false"}
 _DECODER = json.JSONDecoder(strict=False)  # raw newlines/tabs inside strings are accepted
 
 
+def nesting_exceeds(text: str, limit: int = _MAX_DEPTH) -> bool:
+    """True if ``{`` / ``[`` outside string literals nest deeper than ``limit``.
+
+    Iterative and string-aware (quotes and escapes, as in JSON); closers only
+    lower the depth, so unbalanced text is left to the parser to reject.
+    """
+    if text.count("{") + text.count("[") <= limit:
+        return False
+    depth = 0
+    in_str = False
+    pos = 0
+    while True:
+        m = (_STR_SPECIAL if in_str else _SPECIAL).search(text, pos)
+        if m is None:
+            return False
+        ch = m.group()
+        i = m.start()
+        if in_str:
+            if ch == "\\":
+                pos = i + 2
+                continue
+            in_str = False  # closing quote
+        elif ch == '"':
+            in_str = True
+        elif ch == "{" or ch == "[":
+            depth += 1
+            if depth > limit:
+                return True
+        elif depth:
+            depth -= 1
+        pos = i + 1
+
+
+def loads_bounded(data: str | bytes | bytearray) -> Any:
+    """``json.loads`` that refuses nesting deeper than 512 levels on every Python.
+
+    Raises:
+        ValueError: not JSON (``json.JSONDecodeError``), or nested too deeply.
+    """
+    if isinstance(data, (bytes, bytearray)):
+        data = bytes(data).decode(json.detect_encoding(data), "surrogatepass")  # as json.loads decodes
+    if nesting_exceeds(data):
+        raise ValueError(f"JSON nested deeper than {_MAX_DEPTH} levels")
+    return json.loads(data)
+
+
 def _loads(text: str) -> tuple[bool, Any]:
+    if nesting_exceeds(text):
+        return False, None
     try:
         value, end = _DECODER.raw_decode(text)
     except (ValueError, RecursionError):

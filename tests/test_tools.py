@@ -1223,6 +1223,21 @@ def test_argument_forms(store: DocStore) -> None:
         )
 
 
+def test_too_deep_arguments_are_rejected(store: DocStore) -> None:
+    # 600 levels parse with Python's own limits on every version, so only the
+    # explicit 512-level limit rejects them (an object would pass the type check).
+    add(store, "a.pdf")
+    runner = ToolRunner(store, include_management=True)
+    deep_object = '{"limit": ' + '{"a": ' * 600 + "1" + "}" * 600 + "}"
+    payload = env(runner, "browse_documents", deep_object)
+    assert_error(payload, "INVALID_INPUT")
+    assert "the arguments are not valid JSON" in payload["error"], payload["error"]
+    payload = env(runner, "remove_document", {"doc_names": "[" * 600 + "]" * 600})  # array given as a string
+    assert_error(payload, "INVALID_INPUT")
+    assert "doc_names must be an array" in payload["error"] and "non-empty" not in payload["error"]
+    assert store.find_id_by_name("a.pdf") is not None
+
+
 def test_call_with_status(store: DocStore) -> None:
     add(store, "a.pdf")
     runner = ToolRunner(store)

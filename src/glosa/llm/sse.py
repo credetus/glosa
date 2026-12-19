@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..errors import LLMError
+from .json import loads_bounded
 from .retry import error_info, status_retryable
 from .usage import normalize_usage
 
@@ -501,7 +502,7 @@ def _split_event(text: str) -> list[Any] | None:
             out.append(DONE)
             break
         try:
-            obj = json.loads(line)
+            obj = loads_bounded(line)
         except (ValueError, RecursionError):
             log.debug("skipping a malformed stream line (%d chars)", len(line))
             continue
@@ -530,7 +531,7 @@ def iter_sse_json(
         if not text:
             continue
         try:
-            obj = json.loads(text)
+            obj = loads_bounded(text)
         except (ValueError, RecursionError):
             if event == "error":
                 raise server_error(text) from None
