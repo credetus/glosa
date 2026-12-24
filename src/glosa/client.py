@@ -182,7 +182,7 @@ class GlosaClient:
         self._limits = Limits.from_value(limits)
         self._instructions = _instructions(instructions)
         self._storage_path = os.path.abspath(os.path.expanduser(os.fspath(self._index.storage_path)))
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()  # the thread that a time limit interrupted can go on
         _LOCKS.add(weakref.ref(self._lock, _LOCKS.discard))
         self._store: DocStore | None = None
         self._index_llm: LLMClient | None = None
@@ -345,7 +345,8 @@ class GlosaClient:
         mode: str | None = "flash",
         metadata: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Index a PDF and add it to the library; returns ``{"doc_id", "name", "usage"}``.
+        """Index a PDF and add it to the library; returns ``{"doc_id", "name", "usage"}``
+        and the page report of :meth:`get_document` (``empty_pages`` and so on).
 
         ``mode="flash"`` (default) reads the outline from the PDF's layout and
         bookmarks, then refines it and writes summaries with the model;

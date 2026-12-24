@@ -96,8 +96,17 @@ _MANAGED_HEADERS = frozenset(
     }
 )
 
+
+class _ClientRef(weakref.ref["LLMClient"]):
+    """Compared by identity: a subclass of the client may define ``__eq__``, and has no hash then."""
+
+    __slots__ = ()
+    __eq__ = object.__eq__
+    __hash__ = object.__hash__
+
+
 #: Not a WeakSet: Python drops what a signal handler raises inside its callback.
-_CLIENTS: set[weakref.ref[LLMClient]] = set()
+_CLIENTS: set[_ClientRef] = set()
 
 
 def _after_fork_in_child() -> None:
@@ -375,7 +384,7 @@ class LLMClient:
 
         self._tls: list[Any] = [None]  # one TLS context, shared with every scoped client
         self._reset()
-        _CLIENTS.add(weakref.ref(self, _CLIENTS.discard))
+        _CLIENTS.add(_ClientRef(self, _CLIENTS.discard))
 
     # ----------------------------------------------------------------- plumbing
 
@@ -1109,15 +1118,15 @@ class RunClient(LLMClient):
 
     A server that answers one request at a time, as many local ones do, makes the
     others wait, and their read timeout runs meanwhile. After a read timeout the run
-    therefore sends half as many requests at once (see :meth:`_fail`), unless the replies
-    so far came quickly: then only that request got stuck.
+    therefore sends half as many requests at once (see :meth:`_fail`), unless other replies
+    came quickly meanwhile: then only that request got stuck.
     """
 
     _active = 0
     _sending = 0  # calls that are not waiting before a retry
     _at_once: int | None = None  # the most of them, once a request timed out
     _lowered_at = 0.0
-    _slowest = 0.0  # the longest that a reply took
+    _replies: tuple[tuple[float, float], ...] = ()  # the last ones: when each ended, how long it took
     _streams: list[Any]  # the connections still open
 
     def _extensions(self) -> dict[str, Any]:
@@ -1175,10 +1184,13 @@ class RunClient(LLMClient):
         if what == "ReadTimeout":
             timeout = min(self._backend.timeout, self._total_timeout)
             with self._lock:
-                # A server with a queue lets the replies before the first timeout wait nearly as long.
-                queued = self._sending > 1 and not 0 < self._slowest < timeout / 2
+                sent = call.deadline - self._total_timeout
+                # A busy server lets the others wait nearly as long, or for no reply at all.
+                # Replies from before this request say nothing about how busy it is now.
+                took = [seconds for ended, seconds in self._replies if ended > sent]
+                queued = self._sending > 1 and not (took and max(took) < timeout / 2)
                 # Requests sent before the last change waited behind the many of that time.
-                if queued and call.deadline - self._total_timeout > self._lowered_at:
+                if queued and sent > self._lowered_at:
                     self._at_once = max(1, min(self._at_once or self._sending, self._sending) // 2)
                     self._lowered_at = time.monotonic()
                     log.warning(
@@ -1190,9 +1202,10 @@ class RunClient(LLMClient):
 
     def _remember(self, call: _Call) -> None:
         super()._remember(call)
-        took = time.monotonic() - (call.deadline - self._total_timeout)
+        now = time.monotonic()
         with self._lock:
-            self._slowest = max(self._slowest, took)
+            took = now - (call.deadline - self._total_timeout)
+            self._replies = (*self._replies[-63:], (now, took))
 
     def _pause(self, seconds: float) -> None:
         """The wait before a retry; a cancel ends it."""

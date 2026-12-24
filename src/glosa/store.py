@@ -75,7 +75,6 @@ _BUSY_TIMEOUT_MS = 5000
 _IN_CHUNK = 500  # at most this many values per IN (...) list
 _RANGE_BATCH = 16  # pages fetched per round trip by iter_page_range
 _INT64_MAX = 2**63 - 1
-_SQLITE_MAGIC = b"SQLite format 3\x00"
 _POSIX = os.name == "posix"
 
 _CONNECTION_PRAGMAS = (
@@ -121,7 +120,7 @@ _FORK_ORPHANS: list[sqlite3.Connection] = []
 class _Connection(sqlite3.Connection):
     """A connection that can be referred to weakly."""
 
-    thread = 0  # the thread whose session keeps it open
+    thread = 0  # the thread that opened it
     closed_for_fork = False
 
 
@@ -129,10 +128,19 @@ class _Call:
     """One call into SQLite, under way for as long as this object lives: an exception raised by
     a signal handler, wherever it strikes, leaves none behind."""
 
-    __slots__ = ("__weakref__", "thread")
+    __slots__ = ("__weakref__",)
 
-    def __init__(self) -> None:
-        self.thread = threading.get_ident()
+
+class _CallRef(weakref.ref[_Call]):
+    """Tells whose call it is without a reference to the call: the traceback of an exception that
+    strikes meanwhile would keep that, and another thread's call would never seem to end.
+
+    Compared by identity: a call can end before its reference was ever hashed."""
+
+    __slots__ = ("thread",)
+    __eq__ = object.__eq__
+    __hash__ = object.__hash__
+    thread: int
 
 
 class _ForkGate:
@@ -145,27 +153,38 @@ class _ForkGate:
     A call takes no lock: a signal handler may raise at any point, use the library or fork, and a
     lock left locked would stop every later call. The callbacks of the weak references are
     built-in methods, because Python drops what a signal handler raises inside one.
+
+    Python also drops what is raised in a fork hook, and forks all the same. So :meth:`before`
+    ends only when its work is done, and can run again.
     """
 
     WAIT = 30.0  # seconds a fork waits for calls under way; then it goes on
     POLL = 0.001
 
     def __init__(self) -> None:
-        self.fork_lock = threading.Lock()  # held while a thread forks
+        self.turn = threading.RLock()  # held by the thread that forks, others wait for it
+        self.fork_lock = threading.Lock()  # locked while a thread forks or waits to: no new calls
+        self.last_lock = threading.Lock()  # locked once it waits no more: nothing is closed now
         self.forker = 0
+        self.deadline = 0.0
         self.pid = os.getpid()
-        self.calls: set[weakref.ref[_Call]] = set()
-        self.pinned: set[weakref.ref[_Connection]] = set()  # the sessions' connections
+        self.calls: set[_CallRef] = set()
+        self.pinned: set[weakref.ref[_Connection]] = set()  # every open connection
 
-    def enter(self) -> _Call:
-        """Register a call, after a fork under way. Delete the result when the call is over."""
+    def enter(self, closing: bool = False) -> _Call:
+        """Register a call, after a fork under way. Delete the result when the call is over.
+
+        ``closing``: only to close a connection. That does not wait for a fork that waits itself:
+        maybe for a write, which waits until this connection's transaction has ended.
+        """
+        lock = self.last_lock if closing else self.fork_lock
         call = _Call()
-        ref = weakref.ref(call, self.calls.discard)
+        ref = _CallRef(call, self.calls.discard)
+        ref.thread = me = threading.get_ident()
         try:
             while True:
                 self.calls.add(ref)  # then look at the lock; a fork does it the other way round
-                me = call.thread
-                if not self.fork_lock.locked() or self.forker == me or me in self._busy(call):
+                if not lock.locked() or self.forker == me or me in self._busy(ref):
                     return call
                 self.calls.discard(ref)
                 time.sleep(self.POLL)
@@ -178,17 +197,37 @@ class _ForkGate:
         conn.thread = threading.get_ident()
         self.pinned.add(weakref.ref(conn, self.pinned.discard))
 
-    def _busy(self, but: _Call | None = None) -> set[int]:
+    def _busy(self, but: _CallRef | None = None) -> set[int]:
         """The threads with a call under way, other than ``but``."""
-        calls = [ref() for ref in list(self.calls)]
-        return {call.thread for call in calls if call is not None and call is not but}
+        return {ref.thread for ref in list(self.calls) if ref is not but}
 
     def before(self) -> None:
-        self.forker = me = threading.get_ident()
-        deadline = time.monotonic() + self.WAIT
-        while self._busy() - {me} and time.monotonic() < deadline:
+        dropped: BaseException | None = None
+        while True:
+            try:
+                self._prepare()
+                break
+            except BaseException as exc:  # a time limit or Ctrl-C while waiting
+                dropped = exc
+        if dropped is not None:
+            raise dropped  # Python reports it as ignored
+
+    def _prepare(self) -> None:
+        me = threading.get_ident()
+        if not self.turn._is_owned():  # type: ignore[attr-defined]
+            self.turn.acquire()
+        if not self.fork_lock.locked():  # else it is this thread's, from a run that was interrupted
+            self.forker = me
+            self.deadline = time.monotonic() + self.WAIT
+            self.fork_lock.acquire()
+        while True:
+            if not self.last_lock.locked():
+                self.last_lock.acquire()
+            busy = self._busy()
+            if not busy - {me} or time.monotonic() >= self.deadline:
+                break
+            self.last_lock.release()
             time.sleep(self.POLL)
-        busy = self._busy()
         for ref in list(self.pinned):
             conn = ref()
             if conn is not None and conn.thread not in busy:
@@ -200,8 +239,7 @@ class _ForkGate:
         me = threading.get_ident()
         _FORK_ORPHANS.extend(conn for ref in list(self.pinned) if (conn := ref()) is not None)
         for ref in list(self.calls):
-            call = ref()
-            if call is None or call.thread != me:
+            if ref.thread != me:
                 self.calls.discard(ref)
         self.pinned.clear()
 
@@ -225,25 +263,24 @@ class _Session:
     counts sessions.
     """
 
-    __slots__ = ("_outermost", "_pin", "_store")
+    __slots__ = ("_pins", "_store")
 
     def __init__(self, store: DocStore) -> None:
         self._store = store
-        self._pin: _Pin | None = None
-        self._outermost = False
+        self._pins: dict[int, tuple[_Pin, bool]] = {}  # by thread; True: this session began it
 
     def __enter__(self) -> DocStore:
         pin = self._store._pin()
+        outermost = pin is None
         if pin is None:
             pin = _Pin()
-            self._outermost = True
             self._store._local.pin = weakref.ref(pin)
-        self._pin = pin
+        self._pins.setdefault(threading.get_ident(), (pin, outermost))
         return self._store
 
     def __exit__(self, *exc: object) -> None:
-        pin, self._pin = self._pin, None
-        if self._outermost and pin is not None:
+        pin, outermost = self._pins.pop(threading.get_ident(), (None, False))
+        if outermost and pin is not None:
             _close_pinned(pin)
 
 
@@ -255,7 +292,7 @@ def _close_pinned(pin: _Pin) -> None:
         return
     call = None
     try:
-        call = _FORK_GATE.enter()
+        call = _FORK_GATE.enter(closing=True)
     finally:
         try:
             pin.conn = None
@@ -269,14 +306,15 @@ def _close_pinned(pin: _Pin) -> None:
 
 _FORK_GATE = _ForkGate()
 if hasattr(os, "register_at_fork"):
+    # Twice, in case a signal handler raises before the first run gets into its ``try``. The locks
+    # are released by built-in methods, in which no signal handler runs: they do not wait.
     os.register_at_fork(before=_FORK_GATE.before, after_in_child=_FORK_GATE.after_in_child)
-    # Registered last, so taken first. No signal handler runs inside built-in methods: one that
-    # raises in a hook of Python code would leave the lock locked.
-    os.register_at_fork(
-        before=_FORK_GATE.fork_lock.acquire,
-        after_in_parent=_FORK_GATE.fork_lock.release,
-        after_in_child=_FORK_GATE.fork_lock._at_fork_reinit,  # type: ignore[attr-defined]
-    )
+    os.register_at_fork(before=_FORK_GATE.before)
+    for _lock in (_FORK_GATE.last_lock, _FORK_GATE.fork_lock, _FORK_GATE.turn):
+        os.register_at_fork(
+            after_in_parent=_lock.release,
+            after_in_child=_lock._at_fork_reinit,  # type: ignore[union-attr]
+        )
 
 _DOC_COLUMNS = "id, name, description, created_at, page_count, mode, toc_source, metadata"
 #: What indexing found out about a document, kept as JSON in ``documents.info`` and part
@@ -516,7 +554,7 @@ class DocStore:
         self._root = os.path.abspath(os.path.expanduser(path))
         self._db_path = os.path.join(self._root, DB_FILENAME)
         self._lock_timeout = float(lock_timeout)
-        self._init_lock = threading.Lock()
+        self._init_lock = threading.RLock()  # a signal handler may use the store during its set-up
         self._local = threading.local()  # per-thread session state (see session())
         self._ready = False
         self._has_info = False  # the documents.info column is there, see _info_column
@@ -982,6 +1020,7 @@ class DocStore:
             check_same_thread=False,  # a fork closes idle session connections, see _ForkGate
         )
         try:
+            _FORK_GATE.pin(conn)
             for pragma in _CONNECTION_PRAGMAS:
                 conn.execute(pragma)
         except BaseException:
@@ -1023,10 +1062,12 @@ class DocStore:
         pin = self._pin()
         conn: _Connection | None = None
         if pin is not None and pin.conn is not None:
-            if pin.pid != _FORK_GATE.pid or pin.gen != self._gen or pin.conn.closed_for_fork:
-                _close_pinned(pin)  # forked, or the database file was re-created
+            if pin.pid != _FORK_GATE.pid or pin.conn.closed_for_fork:
+                _close_pinned(pin)
             elif pin.conn.in_transaction:
                 pin = None  # a call inside another one, as from a signal handler
+            elif pin.gen != self._gen:
+                _close_pinned(pin)  # the database file was re-created
             else:
                 conn = pin.conn
         pinned = pin is not None
@@ -1041,9 +1082,7 @@ class DocStore:
         if pin is not None:
             pin.pid, pin.gen, pin.conn = _FORK_GATE.pid, self._gen, conn
         try:
-            if pin is not None:
-                _FORK_GATE.pin(conn)
-                del pin  # the sessions decide how long it lives
+            del pin  # the sessions decide how long it lives
             yield conn
         except sqlite3.Error as exc:
             failed = True
@@ -1057,7 +1096,12 @@ class DocStore:
             raise
         finally:
             if not pinned:
-                conn.close()
+                call = None
+                try:  # this may run with an interrupted call's traceback, after that call's end
+                    call = _FORK_GATE.enter(closing=True)
+                finally:
+                    conn.close()
+                    del call
             elif failed:
                 self._drop_session_conn(conn)  # start the next call on a fresh connection
 
@@ -1116,10 +1160,10 @@ class DocStore:
                 if not create:
                     return False
                 self._create_files()
-            self._check_header()
             self._init_schema()
-            self._gen += 1
-            self._ready = True
+            if not self._ready:  # else a signal handler's call did it meanwhile
+                self._gen += 1
+                self._ready = True
             return True
 
     def _create_files(self) -> None:
@@ -1148,23 +1192,9 @@ class DocStore:
             os.chmod(self._db_path, 0o600)
         log.debug("glosa store: created %s", self._db_path)
 
-    def _check_header(self) -> None:
-        try:
-            with open(self._db_path, "rb") as fh:
-                head = fh.read(len(_SQLITE_MAGIC))
-        except OSError as exc:
-            if is_foreign(exc):
-                raise
-            raise GlosaError(
-                f"Cannot open the document store {self._db_path}: {exc.strerror or exc}",
-                code="STORE_ERROR",
-            ) from exc
-        if head and head != _SQLITE_MAGIC:
-            raise GlosaError(
-                f"{self._db_path} is not a glosa database (not a SQLite file)", code="STORE_ERROR"
-            )
-
     def _init_schema(self) -> None:
+        # Never open the file other than through SQLite: on POSIX, closing it drops the locks that
+        # the process's other connections hold, and another process then deletes their WAL.
         try:
             conn = self._open()
         except sqlite3.Error as exc:

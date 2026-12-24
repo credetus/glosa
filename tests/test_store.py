@@ -1430,3 +1430,58 @@ def test_fork_inside_a_session(store_dir: Path) -> None:
         assert s.get_pages(doc_id, [1]) == [(1, "one")]
         assert s.find_id_by_name("child.pdf") is not None
     assert s.list_documents()[1] == 2
+
+
+def test_a_second_store_of_the_process_leaves_the_first_ones_locks_alone(store_dir: Path) -> None:
+    """On POSIX, closing any descriptor of a file drops the process's locks on it. Another process
+    then takes the library for unused, and deletes the WAL that is still written to."""
+    first = DocStore(store_dir)
+    other = "import sqlite3, sys; c = sqlite3.connect(sys.argv[1]); c.execute('SELECT count(*) FROM documents').fetchone(); c.close()"
+    with first.session():
+        add(first, name="one.pdf")
+        assert DocStore(store_dir).list_documents()[1] == 1
+        subprocess.run([sys.executable, "-c", other, str(store_dir / "glosa.db")], check=True)
+        assert (store_dir / "glosa.db-wal").exists()
+        add(first, name="two.pdf")
+        assert DocStore(store_dir).list_documents()[1] == 2
+
+
+def test_a_session_object_shared_by_threads(store_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = DocStore(store_dir)
+    doc_id, _ = add(s)
+    shared = s.session()
+    opened = _count_opens(monkeypatch)
+    errors: list[BaseException] = []
+
+    def work() -> None:
+        try:
+            for _ in range(200):
+                with shared:
+                    assert s.page_count(doc_id) == 3 and s.get_pages(doc_id, [1]) == [(1, "one")]
+        except BaseException as exc:
+            errors.append(exc)
+
+    threads = [threading.Thread(target=work) for _ in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert errors == [] and len(opened) == 800 and all(_is_closed(c) for c in opened)
+
+
+def test_a_signal_handler_may_use_the_store_while_it_is_set_up(store_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = DocStore(store_dir)
+    set_up = DocStore._init_schema
+    seen: list[Any] = []
+
+    def interrupted(store: DocStore) -> None:
+        if not seen:
+            seen.append(None)
+            seen.append(store.list_documents())
+        set_up(store)
+
+    monkeypatch.setattr(DocStore, "_init_schema", interrupted)
+    thread = threading.Thread(target=lambda: add(s), daemon=True)  # it used to wait for itself
+    thread.start()
+    thread.join(20)
+    assert seen == [None, ([], 0)] and s.list_documents()[1] == 1 and s._gen == 1

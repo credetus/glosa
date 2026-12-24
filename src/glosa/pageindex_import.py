@@ -11,7 +11,7 @@ import os
 import re
 import stat
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, cast
 
 from .config import Limits
 from .errors import GlosaError, InvalidInputError, NotFoundError, is_foreign
@@ -132,29 +132,34 @@ def _has_record(folder: str) -> bool:
     return True  # also one that may not be looked at: it is reported as failed
 
 
+def _is_record(value: Any, source_id: str) -> bool:
+    """pageindex's own conditions for a usable record."""
+    if not isinstance(value, dict) or value.get("id") != source_id:
+        return False
+    pages = value.get("pageNum")
+    return (
+        all(isinstance(value.get(key), str) for key in ("name", "status", "createdAt"))
+        and all(isinstance(value.get(k), (str, type(None))) for k in ("description", "folderId", "mode"))
+        and isinstance(value.get("metadata"), (dict, type(None)))
+        and type(pages) is int
+        and pages >= 0
+    )
+
+
 def _record(folder: str, source_id: str, limits: Limits) -> dict[str, Any]:
     """doc.json, or when that holds no record, the copy in manifest.json, as pageindex does."""
-
-    def is_record(value: Any) -> bool:
-        return (
-            isinstance(value, dict)
-            and value.get("id") == source_id
-            and isinstance(value.get("name"), str)
-            and type(value.get("pageNum")) is int
-        )
-
     error = InvalidInputError("doc.json does not describe this document")
     try:
         record = _read(os.path.join(folder, "doc.json"), limits)
-        if is_record(record):
-            return record
+        if _is_record(record, source_id):
+            return cast("dict[str, Any]", record)
     except InvalidInputError as exc:
         error = exc
     try:
         root = os.path.dirname(os.path.dirname(folder))  # not "..", which leaves a linked folder
         record = _read(os.path.join(root, "manifest.json"), limits)["docs"][source_id]
-        if is_record(record):
-            return record
+        if _is_record(record, source_id):
+            return cast("dict[str, Any]", record)
     except (InvalidInputError, KeyError, TypeError):
         pass
     raise error

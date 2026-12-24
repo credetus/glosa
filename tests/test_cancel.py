@@ -580,6 +580,34 @@ def test_a_server_that_answers_one_request_at_a_time_is_not_overrun(mock_llm, ca
     assert "requests at once from now on" in caplog.text
 
 
+def test_quick_replies_at_first_do_not_hide_that_the_server_is_overrun(mock_llm):
+    """A server that shares its speed among all requests answers none in time when there are many."""
+    lock, active = threading.Lock(), [0]
+
+    def answer(req):
+        if req["json"]["messages"][-1]["content"] == "short":
+            return chat_response("ok")
+        with lock:
+            active[0] += 1
+        left, now = 0.1, time.monotonic()  # seconds it takes when it is the only one
+        while left > 0:
+            time.sleep(0.01)
+            before, now = now, time.monotonic()
+            left -= (now - before) / active[0]
+        with lock:
+            active[0] -= 1
+        return chat_response("ok")
+
+    mock_llm.default = answer
+    client = LLMClient(Backend.from_value(mock_llm.backend(timeout=0.8)))
+    client._sleep = lambda seconds: time.sleep(seconds / 20)
+    with client.scoped() as run, ThreadPoolExecutor(16) as pool:
+        ask = lambda text: run.complete([{"role": "user", "content": text}], model="m").content  # noqa: E731
+        assert [ask("short") for _ in range(3)] == ["ok"] * 3
+        assert list(pool.map(ask, ["long"] * 20)) == ["ok"] * 20
+        assert run._at_once is not None and run._at_once <= 8
+
+
 def test_requests_that_waited_together_lower_the_limit_once(mock_llm):
     first = threading.Barrier(8, timeout=10)
     seen = threading.Semaphore(8)

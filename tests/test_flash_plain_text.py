@@ -474,6 +474,73 @@ def test_replacements_on_one_page_are_judged_one_by_one() -> None:
     assert "Printed, and hidden" in plain and "\u2022" in plain and ". ." not in plain
 
 
+@pytest.mark.parametrize("inner", ["", "\t", " "])
+def test_blank_replacements_inside_each_other_do_not_hide_text(inner) -> None:
+    drawn = text(72, 700, "Printed, and hidden twice")
+    page = _replaced("\t", _replaced(inner, drawn) + text(72, 680, "Hidden once")) + text(72, 660, "The end")
+    plain, flash = _both_texts(document([page, text(72, 700, "Another page")]))
+    for found in (plain[0], flash["page_texts"][0]):
+        assert all(line in found for line in ["Printed, and hidden twice", "Hidden once", "The end"])
+
+
+def test_the_one_digit_cells_of_a_hidden_table_row_are_read() -> None:
+    cells = ["7", "12", "9", "105"]
+    row = b"".join(_replaced(" ", text(72 + 60 * i, 680, cell)) for i, cell in enumerate(cells))
+    (plain,), _ = _both_texts(document([text(72, 700, "Before") + row + text(72, 660, "After")]))
+    assert plain.split() == ["Before", *cells, "After"]
+
+
+@pytest.mark.parametrize("shift", [0, 1.5, 3])
+def test_a_hidden_second_copy_of_the_text_stays_hidden(shift) -> None:
+    """A shadow, or a layer drawn twice: one word per text object, as writers that kern do."""
+    words = [(72 + 90 * i, 700 - 30 * j, f"word{i}{j}") for j in range(3) for i in range(4)]
+    copy = b"".join(text(x + shift, y - shift, word, 20) for x, y, word in words)
+    page = _replaced(" ", copy) + b"".join(text(x, y, word, 20) for x, y, word in words)
+    (plain,), _ = _both_texts(document([page]))
+    assert plain.split() == [word for _, _, word in words]
+
+
+def test_a_symbol_drawn_from_pieces_keeps_its_replacement() -> None:
+    """The font gives the pieces of a tall brace no meaning: PDFium returns their bare codes."""
+    from test_flash_security import stream
+
+    names = {ord(c): b"g%d" % i for i, c in enumerate("8>:<", 1)}
+    font = (
+        b"<< /Type /Font /Subtype /Type3 /FontBBox [0 0 1000 1000] /FontMatrix [0.001 0 0 0.001 0 0]"
+        b" /CharProcs << " + b" ".join(b"/%s 40 0 R" % n for n in names.values()) + b" >> /Encoding <<"
+        b" /Type /Encoding /Differences [" + b" ".join(b"%d /%s" % item for item in names.items()) + b"] >>"
+        b" /FirstChar 56 /LastChar 62 /Widths [600 600 600 600 600 600 600] /Resources << >> >>"
+    )
+    glyph = stream(b"600 0 0 0 600 700 d1 50 0 400 600 re f")
+    brace = b"".join(text(100, 700 - 10 * i, piece, 10) for i, piece in enumerate("8>><>>:"))
+    (plain,), _ = _both_texts(document([_replaced("{", brace)], extra={3: font, 40: glyph}))
+    assert plain.strip() == "{"
+
+
+def test_a_blank_replacement_inside_one_with_letters_is_left_alone() -> None:
+    inner = _replaced(" ", text(72, 680, "Chapter")) + _replaced(" ", text(125, 680, "X"))
+    page = text(72, 700, "Before") + _replaced("Chapter One Two", inner + text(140, 680, "One Two"))
+    (plain,), _ = _both_texts(document([page]))
+    assert plain.count("Chapter One Two") == 1
+
+
+def test_marks_that_are_never_closed_do_not_hide_the_end_of_a_page() -> None:
+    opened = _replaced("\t", b"").removesuffix(b" EMC\n")
+    page = b"".join(opened + text(72, 700 - 14 * i, f"Paragraph {i}.") for i in range(40))
+    (plain,), _ = _both_texts(document([page]))
+    assert all(f"Paragraph {i}." in plain for i in range(40))
+
+
+def test_a_page_with_too_many_nested_replacements_is_left_alone(monkeypatch) -> None:
+    from glosa.flash.parser_pdfium_charlevel import hidden_text
+
+    page = b"".join(_replaced(" ", _replaced(" ", text(72, 700 - 14 * i, f"Hidden line {i}"))) for i in range(20))
+    monkeypatch.setattr(hidden_text, "_MAX_COVERS", 40)
+    assert "Hidden line 19" in _both_texts(document([page]))[0][0]
+    monkeypatch.setattr(hidden_text, "_MAX_COVERS", 39)
+    assert "Hidden" not in _both_texts(document([page]))[0][0]
+
+
 def test_a_page_with_too_much_replacement_text_is_left_alone(monkeypatch) -> None:
     """Many marks can share one long text, and PDFium decodes it again for each of them."""
     from glosa.flash.parser_pdfium_charlevel import hidden_text

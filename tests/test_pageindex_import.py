@@ -158,6 +158,33 @@ def test_a_damaged_record_is_read_from_the_manifest(client, tmp_path: Path, dama
     assert [d["source_id"] for d in client.import_pageindex(root)["imported"]] == [ID]
 
 
+@pytest.mark.parametrize(
+    "wrong",
+    [
+        {"name": 3},
+        {"status": None},
+        {"createdAt": 5},
+        {"description": 5},
+        {"folderId": 4},
+        {"mode": 3},
+        {"metadata": [1]},
+        {"pageNum": -1},
+        {"pageNum": True},
+        {"pageNum": "2"},
+    ],
+)
+def test_a_record_that_pageindex_would_not_use_is_read_from_the_manifest(
+    client, tmp_path: Path, wrong: dict
+) -> None:
+    root = _library(tmp_path / "pi")
+    record = root / "docs" / ID / "doc.json"
+    info = json.loads(record.read_text(encoding="utf-8"))
+    (root / "manifest.json").write_text(json.dumps({"docs": {ID: info}}), encoding="utf-8")
+    record.write_text(json.dumps({**info, **wrong}), encoding="utf-8")
+    done = client.import_pageindex(root)["imported"]
+    assert [d["name"] for d in done] == ["report.pdf"]
+
+
 @pytest.mark.skipif(os.name != "posix", reason="needs symbolic links")
 def test_the_manifest_is_found_when_the_documents_are_linked(client, tmp_path: Path) -> None:
     root = _library(tmp_path / "pi")

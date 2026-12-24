@@ -6,9 +6,11 @@ import _thread
 import contextlib
 import faulthandler
 import gc
+import logging
 import os
 import random
 import signal
+import sys
 import threading
 import time
 
@@ -17,8 +19,10 @@ import pytest
 import glosa.pdf as pdf
 import glosa.store as store_mod
 from glosa import GlosaClient
+from glosa.config import Backend
 from glosa.flash import _lazy, data
-from glosa.llm import retry
+from glosa.llm import http, retry
+from glosa.llm.http import LLMClient
 from glosa.store import DocStore
 
 
@@ -260,6 +264,8 @@ def test_a_time_limit_during_a_fork_does_not_block_the_library(tmp_path) -> None
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0)
         signal.signal(signal.SIGALRM, old)
+        while logging._lock._is_owned():  # one may have struck in logging's own fork hook
+            logging._lock.release()
         with contextlib.suppress(ChildProcessError):  # no more children
             while True:
                 os.wait()
@@ -356,3 +362,137 @@ def test_a_client_subclass_may_define_equality(tmp_path) -> None:
 
     one, two = (Mine(index={"storage_path": str(tmp_path / "lib")}) for _ in range(2))
     assert one == two and one.list_documents()["total"] == 0
+
+
+def test_an_llm_client_subclass_may_define_equality() -> None:
+    class Mine(LLMClient):
+        def __eq__(self, other: object) -> bool:
+            return isinstance(other, Mine)
+
+    one, two = (Mine(Backend.from_value({"base_url": "http://127.0.0.1:9/v1", "api_key": "k"})) for _ in range(2))
+    assert one == two and sum(ref() is one or ref() is two for ref in list(http._CLIENTS)) == 2
+
+
+def _slow_write(store: DocStore, seconds: float) -> threading.Thread:
+    """A write in another thread that is under way when this returns, and lasts so long."""
+    writing = threading.Event()
+
+    def pages():
+        yield "one"
+        writing.set()
+        time.sleep(seconds)
+        yield "two"
+
+    thread = threading.Thread(target=lambda: store.add_document(name="slow.pdf", **{**DOC, "pages": pages()}))
+    thread.start()
+    writing.wait(10)
+    return thread
+
+
+def _child_adds(store: DocStore, name: str) -> int:
+    """Fork; the child stores three documents. Returns its exit code."""
+    pid = os.fork()
+    if pid == 0:
+        signal.signal(signal.SIGALRM, signal.SIG_DFL)
+        signal.alarm(20)
+        code = 1
+        try:
+            for i in range(3):
+                store.add_document(name=f"{name}-{i}.pdf", **DOC)
+            code = 0
+        finally:
+            os._exit(code)
+    return os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
+
+
+@pytest.mark.skipif(not hasattr(os, "fork"), reason="needs os.fork")
+@pytest.mark.usefixtures("no_hang")
+@pytest.mark.filterwarnings("ignore::pytest.PytestUnraisableExceptionWarning")
+@pytest.mark.parametrize("forks", [1, 2])
+def test_a_time_limit_does_not_end_the_wait_for_a_write_before_a_fork(tmp_path, forks) -> None:
+    """It used to: the child was then forked in the middle of the write, and lost documents."""
+    store = DocStore(tmp_path / "lib")
+    store.add_document(name="first.pdf", **DOC)
+    armed, codes = Armed(), []
+    old = signal.signal(signal.SIGALRM, armed)
+    writer = _slow_write(store, 0.8)
+    other = threading.Thread(target=lambda: codes.append(_child_adds(store, "other")))
+    started = time.monotonic()
+    try:
+        if forks == 2:  # this thread then waits for its turn
+            other.start()
+            time.sleep(0.1)
+        signal.setitimer(signal.ITIMER_REAL, 0.3)
+        armed.run(lambda: codes.append(_child_adds(store, "mine")))
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, old)
+        writer.join()
+        if forks == 2:
+            other.join()
+    assert codes == [0] * forks and time.monotonic() - started < 10
+    assert store.list_documents()[1] == 2 + 3 * forks
+
+
+@pytest.mark.skipif(not hasattr(os, "fork"), reason="needs os.fork")
+def test_a_fork_closes_what_an_interrupted_call_left_open(tmp_path) -> None:
+    store = DocStore(tmp_path / "lib")
+    store.add_document(name="first.pdf", **DOC)
+    left = store._connection(create=True)  # not registered as a call
+    conn = left.__enter__()
+    assert _child_adds(store, "child") == 0
+    assert conn.closed_for_fork and store.list_documents()[1] == 4
+    with contextlib.suppress(Limit):
+        left.__exit__(Limit, Limit(), None)
+
+
+def test_closing_a_connection_does_not_wait_for_a_fork_that_waits(tmp_path) -> None:
+    """The fork may wait for a write that waits for the connection's transaction."""
+    gate = store_mod._ForkGate()
+    entered = threading.Event()
+
+    def close() -> None:
+        call = gate.enter(closing=True)
+        entered.set()
+        del call
+
+    gate.fork_lock.acquire()
+    threading.Thread(target=close).start()
+    assert entered.wait(10)
+    entered.clear()
+    gate.last_lock.acquire()  # now the fork waits no more
+    threading.Thread(target=close).start()
+    assert not entered.wait(0.2)
+    gate.last_lock.release()
+    assert entered.wait(10)
+
+
+def test_an_exception_does_not_keep_another_threads_call_under_way() -> None:
+    gate = store_mod._ForkGate()
+    begun, end = threading.Event(), threading.Event()
+
+    def other() -> None:
+        call = gate.enter()
+        begun.set()
+        end.wait(10)
+        del call
+
+    def trace(frame, event, arg):
+        if event == "return" and frame.f_code is store_mod._ForkGate._busy.__code__:
+            raise Limit  # as a signal handler may, anywhere
+        return trace
+
+    thread = threading.Thread(target=other)
+    thread.start()
+    begun.wait(10)
+    before = sys.gettrace()
+    try:
+        sys.settrace(trace)
+        gate._busy()
+    except Limit as exc:
+        kept = exc
+    finally:
+        sys.settrace(before)
+    end.set()
+    thread.join()
+    assert kept.__traceback__ is not None and not gate.calls
