@@ -147,14 +147,42 @@ def test_two_imports_at_once_share_the_work(store_dir: Path, tmp_path: Path) -> 
     assert all(len(r["imported"]) + len(r["skipped"]) == len(ids) for r in results)
 
 
-def test_a_damaged_record_is_read_from_the_manifest(client, tmp_path: Path) -> None:
+@pytest.mark.parametrize("damaged", [b"", b"{}", b"null", b'{"id": "another"}'])
+def test_a_damaged_record_is_read_from_the_manifest(client, tmp_path: Path, damaged: bytes) -> None:
     root = _library(tmp_path / "pi")
     record = root / "docs" / ID / "doc.json"
     info = json.loads(record.read_text(encoding="utf-8"))
-    record.write_bytes(b"")
+    record.write_bytes(damaged)
     assert len(client.import_pageindex(root)["failed"]) == 1
     (root / "manifest.json").write_text(json.dumps({"docs": {ID: info}}), encoding="utf-8")
     assert [d["source_id"] for d in client.import_pageindex(root)["imported"]] == [ID]
+
+
+@pytest.mark.skipif(os.name != "posix", reason="needs symbolic links")
+def test_the_manifest_is_found_when_the_documents_are_linked(client, tmp_path: Path) -> None:
+    root = _library(tmp_path / "pi")
+    record = root / "docs" / ID / "doc.json"
+    (root / "manifest.json").write_text(
+        json.dumps({"docs": {ID: json.loads(record.read_text(encoding="utf-8"))}}), encoding="utf-8"
+    )
+    record.write_bytes(b"")
+    (root / "docs").rename(tmp_path / "elsewhere")
+    (root / "docs").symlink_to(tmp_path / "elsewhere")
+    assert len(client.import_pageindex(root)["imported"]) == 1
+
+
+@pytest.mark.skipif(not os.path.isdir("/proc/self/fd"), reason="needs /proc")
+@pytest.mark.parametrize("name", ["doc", "pages", "tree"])
+def test_a_folder_in_the_place_of_a_file_leaves_no_file_open(client, tmp_path: Path, name: str) -> None:
+    root = _library(tmp_path / "pi")
+    path = root / "docs" / ID / f"{name}.json"
+    path.unlink()
+    path.mkdir()
+    client.import_pageindex(root)
+    before = len(os.listdir("/proc/self/fd"))
+    for _ in range(5):
+        assert len(client.import_pageindex(root)["failed"]) == 1
+    assert len(os.listdir("/proc/self/fd")) == before
 
 
 def test_a_node_that_ends_before_its_children_is_widened(client, tmp_path: Path) -> None:

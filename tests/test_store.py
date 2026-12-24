@@ -453,7 +453,7 @@ def test_vacuum_does_not_wait_for_another_writer(
 
     with s.session():  # the lock is free again: this one runs, on the pinned connection
         s._reclaim_space()
-        conn = s._local.conn
+        conn = s._pin().conn
         assert conn is not None and not _is_closed(conn)
         assert conn.execute("PRAGMA busy_timeout").fetchone()[0] == 5000  # restored
     with raw(s) as c:

@@ -96,15 +96,18 @@ _MANAGED_HEADERS = frozenset(
     }
 )
 
-_CLIENTS: weakref.WeakSet[LLMClient] = weakref.WeakSet()
+#: Not a WeakSet: Python drops what a signal handler raises inside its callback.
+_CLIENTS: set[weakref.ref[LLMClient]] = set()
 
 
 def _after_fork_in_child() -> None:
     # Pooled sockets belong to the parent: drop (never close) them in the child.
-    for client in list(_CLIENTS):
-        client._lock = threading.Lock()
-        client._http_client = None
-        client._cancelled = threading.Event()  # its lock may have been held at the fork
+    for ref in list(_CLIENTS):
+        client = ref()
+        if client is not None:
+            client._lock = threading.Lock()
+            client._http_client = None
+            client._cancelled = threading.Event()  # its lock may have been held at the fork
 
 
 if hasattr(os, "register_at_fork"):
@@ -372,7 +375,7 @@ class LLMClient:
 
         self._tls: list[Any] = [None]  # one TLS context, shared with every scoped client
         self._reset()
-        _CLIENTS.add(self)
+        _CLIENTS.add(weakref.ref(self, _CLIENTS.discard))
 
     # ----------------------------------------------------------------- plumbing
 

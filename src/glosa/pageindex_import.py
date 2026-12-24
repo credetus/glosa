@@ -31,15 +31,18 @@ def glosa_id_for(pageindex_id: str) -> str:
     return "gl-" + match[1]
 
 
+def _open_at_once(path: str, flags: int) -> int:
+    """For ``open``: a named pipe is opened without waiting for a writer."""
+    return os.open(path, flags | getattr(os, "O_NONBLOCK", 0))
+
+
 def _read(path: str, limits: Limits) -> Any:
     from .llm.json import loads_bounded
 
     name = os.path.basename(path)
     try:
-        # O_NONBLOCK: opening a named pipe would wait for a writer.
-        fd = os.open(path, os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NONBLOCK", 0))
-        with open(fd, "rb") as fh:
-            info = os.fstat(fd)
+        with open(path, "rb", opener=_open_at_once) as fh:
+            info = os.fstat(fh.fileno())
             if not stat.S_ISREG(info.st_mode):
                 raise InvalidInputError(f"{name} is not a regular file")
             # read(n) allocates n bytes up front, so never ask for the cap itself.
@@ -129,17 +132,32 @@ def _has_record(folder: str) -> bool:
     return True  # also one that may not be looked at: it is reported as failed
 
 
-def _record(folder: str, source_id: str, limits: Limits) -> Any:
-    """doc.json, or when it cannot be read, the copy in manifest.json, as pageindex does."""
+def _record(folder: str, source_id: str, limits: Limits) -> dict[str, Any]:
+    """doc.json, or when that holds no record, the copy in manifest.json, as pageindex does."""
+
+    def is_record(value: Any) -> bool:
+        return (
+            isinstance(value, dict)
+            and value.get("id") == source_id
+            and isinstance(value.get("name"), str)
+            and type(value.get("pageNum")) is int
+        )
+
+    error = InvalidInputError("doc.json does not describe this document")
     try:
-        return _read(os.path.join(folder, "doc.json"), limits)
-    except InvalidInputError:
-        try:
-            manifest = _read(os.path.join(folder, "..", "..", "manifest.json"), limits)
-            return manifest["docs"][source_id]
-        except (InvalidInputError, KeyError, TypeError):
-            pass
-        raise
+        record = _read(os.path.join(folder, "doc.json"), limits)
+        if is_record(record):
+            return record
+    except InvalidInputError as exc:
+        error = exc
+    try:
+        root = os.path.dirname(os.path.dirname(folder))  # not "..", which leaves a linked folder
+        record = _read(os.path.join(root, "manifest.json"), limits)["docs"][source_id]
+        if is_record(record):
+            return record
+    except (InvalidInputError, KeyError, TypeError):
+        pass
+    raise error
 
 
 def _import_one(folder: str, source_id: str, store: DocStore, limits: Limits) -> tuple[str, str]:
@@ -147,12 +165,6 @@ def _import_one(folder: str, source_id: str, store: DocStore, limits: Limits) ->
 
     doc_id = glosa_id_for(source_id)
     meta = _record(folder, source_id, limits)
-    if (
-        not isinstance(meta, dict)
-        or meta.get("id") != source_id
-        or not isinstance(meta.get("name"), str)
-    ):
-        raise InvalidInputError("doc.json does not describe this document")
     if meta.get("status") != "completed":
         raise InvalidInputError("the document was not indexed completely")
     pages, cut = _pages(_read(os.path.join(folder, "pages.json"), limits), limits)

@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+import _thread
+import contextlib
+import faulthandler
+import gc
 import os
+import random
 import signal
 import threading
 import time
@@ -10,6 +15,7 @@ import time
 import pytest
 
 import glosa.pdf as pdf
+import glosa.store as store_mod
 from glosa import GlosaClient
 from glosa.flash import _lazy, data
 from glosa.llm import retry
@@ -139,3 +145,214 @@ def test_a_clients_lock_is_free_in_the_child(tmp_path) -> None:
     finally:
         done.set()
         thread.join()
+
+
+class Limit(Exception):
+    """What a caller's signal handler raises."""
+
+
+@pytest.fixture
+def no_hang(capfd):
+    """End the test run with a traceback when the main thread is stuck for good."""
+    with capfd.disabled():
+        stderr = os.dup(2)
+    faulthandler.dump_traceback_later(60, exit=True, file=stderr)
+    yield
+    faulthandler.cancel_dump_traceback_later()
+    os.close(stderr)
+
+
+class Armed:
+    """A signal handler that raises, once, and only while :meth:`run` runs something."""
+
+    on = False
+
+    def __call__(self, *_: object) -> None:
+        if self.on:
+            self.on = False
+            raise Limit
+
+    def run(self, work) -> None:
+        try:
+            try:
+                self.on = True
+                work()
+            finally:
+                self.on = False
+        except Limit:
+            pass
+
+
+def _interrupt_often(work, times: int) -> None:
+    """Run ``work`` over and over while a signal handler raises in it at random moments."""
+    armed, stop, rng = Armed(), threading.Event(), random.Random(1)
+
+    def interrupt() -> None:
+        while not stop.wait(rng.uniform(0.0002, 0.002)):
+            _thread.interrupt_main()
+
+    old = signal.signal(signal.SIGINT, armed)
+    thread = threading.Thread(target=interrupt)
+    thread.start()
+    def until_interrupted() -> None:
+        while True:
+            work()
+
+    try:
+        for _ in range(times):
+            armed.run(until_interrupted)
+    finally:
+        stop.set()
+        thread.join()
+        signal.signal(signal.SIGINT, old)
+
+
+def _still_usable(store: DocStore) -> bool:
+    """Can another thread use the library?"""
+    seen: list[int] = []
+    thread = threading.Thread(target=lambda: seen.append(store.list_documents()[1]), daemon=True)
+    thread.start()
+    thread.join(10)
+    return seen == [1]
+
+
+@pytest.mark.usefixtures("no_hang")
+@pytest.mark.parametrize("what", ["gate", "calls", "session"])
+def test_a_time_limit_inside_a_store_call_does_not_block_the_library(tmp_path, what) -> None:
+    store = DocStore(tmp_path / "lib")
+    doc_id, _ = store.add_document(name="first.pdf", **DOC)
+
+    def work() -> None:
+        if what == "gate":
+            call = store_mod._FORK_GATE.enter()
+            del call
+        elif what == "calls":
+            store.list_documents()
+        else:
+            with store.session():
+                for _ in range(20):
+                    store.page_count(doc_id)
+
+    _interrupt_often(work, 100)
+    assert _still_usable(store)
+    gc.collect()
+    assert not store_mod._FORK_GATE.calls
+
+
+@pytest.mark.skipif(not hasattr(os, "fork"), reason="needs os.fork")
+@pytest.mark.usefixtures("no_hang")
+@pytest.mark.filterwarnings("ignore::pytest.PytestUnraisableExceptionWarning")
+def test_a_time_limit_during_a_fork_does_not_block_the_library(tmp_path) -> None:
+    """Python drops what a signal handler raises inside a fork hook, and goes on."""
+    store = DocStore(tmp_path / "lib")
+    store.add_document(name="first.pdf", **DOC)
+
+    def fork() -> None:
+        signal.setitimer(signal.ITIMER_REAL, random.uniform(0.0001, 0.003))
+        if os.fork() == 0:
+            os._exit(0)
+
+    armed = Armed()
+    old = signal.signal(signal.SIGALRM, armed)
+    try:
+        for _ in range(150):
+            armed.run(fork)
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, old)
+        with contextlib.suppress(ChildProcessError):  # no more children
+            while True:
+                os.wait()
+    assert _still_usable(store)
+
+
+def test_a_signal_handler_may_use_the_library(tmp_path) -> None:
+    store = DocStore(tmp_path / "lib")
+    doc_id, _ = store.add_document(name="first.pdf", **DOC)
+    seen = []
+    old = signal.signal(signal.SIGINT, lambda *_: seen.append(store.page_count(doc_id)))
+    try:
+        gate = store_mod._FORK_GATE
+        real = gate._busy
+        for _ in range(50):
+            call = gate.enter()
+            _thread.interrupt_main()
+            assert real() == {threading.get_ident()}
+            del call
+    finally:
+        signal.signal(signal.SIGINT, old)
+    assert seen and set(seen) == {3}
+
+
+def test_a_call_inside_another_one_of_the_same_session_works(tmp_path) -> None:
+    """From a signal handler, or from the pages given to add_document."""
+    store = DocStore(tmp_path / "lib")
+    first, _ = store.add_document(name="first.pdf", **DOC)
+
+    def pages():
+        yield str(store.page_count(first))
+        yield str(store.list_documents()[1])
+
+    with store.session():
+        second, _ = store.add_document(name="second.pdf", **{**DOC, "pages": pages()})
+        assert [text for _, text in store.get_pages(second, [1, 2])] == ["3", "1"]
+        assert store.list_documents()[1] == 2
+
+
+def test_a_session_left_open_by_a_thread_that_ended_is_closed(tmp_path) -> None:
+    store = DocStore(tmp_path / "lib")
+    store.add_document(name="first.pdf", **DOC)
+    left = []
+
+    def begin() -> None:
+        session = store.session()
+        session.__enter__()
+        store.list_documents()
+        left.append(session)
+
+    thread = threading.Thread(target=begin)
+    thread.start()
+    thread.join()
+    assert len(store_mod._FORK_GATE.pinned) <= 1
+    left.clear()
+    gc.collect()
+    assert not store_mod._FORK_GATE.pinned
+
+
+@pytest.mark.parametrize("thread", ["same", "another"])
+@pytest.mark.parametrize("what", ["session", "_connection", "_connect", "_reading"])
+def test_what_an_interrupted_call_left_does_not_disturb_a_later_one(tmp_path, what, thread) -> None:
+    """A signal handler can raise just as a ``with`` block begins. What it began then ends with
+    the exception, here in the middle of a later call."""
+    store = DocStore(tmp_path / "lib")
+    doc_id, _ = store.add_document(name="first.pdf", **DOC)
+    left = [store.session()]
+    left[0].__enter__()
+    store.page_count(doc_id)
+    if what != "session":
+        left.append(getattr(store, what)(**({} if what == "_reading" else {"create": False})))
+        left[1].__enter__()
+
+    def pages():
+        if thread == "same":
+            left.clear()
+        else:
+            other = threading.Thread(target=left.clear)
+            other.start()
+            other.join()
+        yield from (1, 2)
+
+    with store.session():
+        assert store.page_count(doc_id) == 3
+        assert [number for number, _ in store.get_pages(doc_id, pages())] == [1, 2]
+        assert store.page_count(doc_id) == 3
+    assert store._pin() is None  # nothing is left open
+
+
+def test_a_client_subclass_may_define_equality(tmp_path) -> None:
+    class Mine(GlosaClient):
+        def __eq__(self, other: object) -> bool:
+            return isinstance(other, Mine)
+
+    one, two = (Mine(index={"storage_path": str(tmp_path / "lib")}) for _ in range(2))
+    assert one == two and one.list_documents()["total"] == 0

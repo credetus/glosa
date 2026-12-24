@@ -297,6 +297,7 @@ class _Handler(BaseHTTPRequestHandler):
 class _Server(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
+    request_queue_size = 128  # with the default of 5, Windows refuses some of many calls at once
     owner: MockLLM
 
     def handle_error(self, request: Any, client_address: Any) -> None:

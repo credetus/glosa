@@ -39,8 +39,9 @@ import sqlite3
 import threading
 import time
 import uuid
+import weakref
 from collections.abc import Iterable, Iterator, Sequence
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from datetime import datetime, timezone
 from typing import Any
 
@@ -117,6 +118,22 @@ _SCHEMA = (
 _FORK_ORPHANS: list[sqlite3.Connection] = []
 
 
+class _Connection(sqlite3.Connection):
+    """A connection that can be referred to weakly."""
+
+    thread = 0  # the thread whose session keeps it open
+    closed_for_fork = False
+
+
+class _Call:
+    """One call into SQLite, under way for as long as this object lives: an exception raised by
+    a signal handler, wherever it strikes, leaves none behind."""
+
+    __slots__ = ("__weakref__", "thread")
+
+    def __init__(self) -> None:
+        self.thread = threading.get_ident()
+
 
 class _ForkGate:
     """Lets the process fork only while no thread is inside SQLite or has a connection open.
@@ -124,65 +141,141 @@ class _ForkGate:
     SQLite keeps its mutexes and its record of the locks it holds in the process. A child forked
     in the middle of another thread's call inherits both as they are, for good: it hangs, finds
     the store busy, or shares the file without locking it, which loses documents.
+
+    A call takes no lock: a signal handler may raise at any point, use the library or fork, and a
+    lock left locked would stop every later call. The callbacks of the weak references are
+    built-in methods, because Python drops what a signal handler raises inside one.
     """
 
     WAIT = 30.0  # seconds a fork waits for calls under way; then it goes on
+    POLL = 0.001
 
     def __init__(self) -> None:
-        self.cond = threading.Condition(threading.Lock())
-        self.busy: dict[int, int] = {}  # thread -> nested calls
-        self.pinned: dict[int, sqlite3.Connection] = {}  # session connections of every thread
-        self.forking: int | None = None
-        self.epoch = 0  # bumped when the pinned connections are closed for a fork
+        self.fork_lock = threading.Lock()  # held while a thread forks
+        self.forker = 0
+        self.pid = os.getpid()
+        self.calls: set[weakref.ref[_Call]] = set()
+        self.pinned: set[weakref.ref[_Connection]] = set()  # the sessions' connections
 
-    def __enter__(self) -> None:
-        me = threading.get_ident()
-        with self.cond:
-            while self.forking not in (None, me) and me not in self.busy:
-                self.cond.wait()
-            self.busy[me] = self.busy.get(me, 0) + 1
+    def enter(self) -> _Call:
+        """Register a call, after a fork under way. Delete the result when the call is over."""
+        call = _Call()
+        ref = weakref.ref(call, self.calls.discard)
+        try:
+            while True:
+                self.calls.add(ref)  # then look at the lock; a fork does it the other way round
+                me = call.thread
+                if not self.fork_lock.locked() or self.forker == me or me in self._busy(call):
+                    return call
+                self.calls.discard(ref)
+                time.sleep(self.POLL)
+        except BaseException:
+            self.calls.discard(ref)  # the traceback keeps ``call`` alive
+            raise
 
-    def __exit__(self, *exc: object) -> None:
-        me = threading.get_ident()
-        with self.cond:
-            self.busy[me] -= 1
-            if not self.busy[me]:
-                del self.busy[me]
-                self.cond.notify_all()
+    def pin(self, conn: _Connection) -> None:
+        """Have the connection closed before a fork, unless its thread is in a call."""
+        conn.thread = threading.get_ident()
+        self.pinned.add(weakref.ref(conn, self.pinned.discard))
+
+    def _busy(self, but: _Call | None = None) -> set[int]:
+        """The threads with a call under way, other than ``but``."""
+        calls = [ref() for ref in list(self.calls)]
+        return {call.thread for call in calls if call is not None and call is not but}
 
     def before(self) -> None:
-        me = threading.get_ident()
+        self.forker = me = threading.get_ident()
         deadline = time.monotonic() + self.WAIT
-        with self.cond:
-            while self.forking is not None:
-                self.cond.wait()
-            self.forking = me
-            while any(t != me for t in self.busy) and time.monotonic() < deadline:
-                self.cond.wait(deadline - time.monotonic())
-            if not self.busy:
-                self.epoch += 1
-                while self.pinned:
-                    self.pinned.popitem()[1].close()
-
-    def after_in_parent(self) -> None:
-        with self.cond:
-            self.forking = None
-            self.cond.notify_all()
+        while self._busy() - {me} and time.monotonic() < deadline:
+            time.sleep(self.POLL)
+        busy = self._busy()
+        for ref in list(self.pinned):
+            conn = ref()
+            if conn is not None and conn.thread not in busy:
+                conn.closed_for_fork = True
+                conn.close()
 
     def after_in_child(self) -> None:
+        self.pid = os.getpid()
         me = threading.get_ident()
-        self.cond = threading.Condition(threading.Lock())
-        self.busy = {me: self.busy[me]} if me in self.busy else {}
-        self.pinned = {}
-        self.forking = None
+        _FORK_ORPHANS.extend(conn for ref in list(self.pinned) if (conn := ref()) is not None)
+        for ref in list(self.calls):
+            call = ref()
+            if call is None or call.thread != me:
+                self.calls.discard(ref)
+        self.pinned.clear()
+
+
+class _Pin:
+    """The connection that a thread's sessions share. It lives as long as they do."""
+
+    __slots__ = ("__weakref__", "conn", "gen", "pid")
+
+    def __init__(self) -> None:
+        self.conn: _Connection | None = None
+        self.gen = self.pid = 0
+
+
+class _Session:
+    """What :meth:`DocStore.session` returns.
+
+    An exception raised by a signal handler can strike just as a session begins. The session is
+    then never left, and ends only with the exception's traceback: maybe much later, in the
+    middle of another call or in another thread. So it owns the connection, and nothing here
+    counts sessions.
+    """
+
+    __slots__ = ("_outermost", "_pin", "_store")
+
+    def __init__(self, store: DocStore) -> None:
+        self._store = store
+        self._pin: _Pin | None = None
+        self._outermost = False
+
+    def __enter__(self) -> DocStore:
+        pin = self._store._pin()
+        if pin is None:
+            pin = _Pin()
+            self._outermost = True
+            self._store._local.pin = weakref.ref(pin)
+        self._pin = pin
+        return self._store
+
+    def __exit__(self, *exc: object) -> None:
+        pin, self._pin = self._pin, None
+        if self._outermost and pin is not None:
+            _close_pinned(pin)
+
+
+def _close_pinned(pin: _Pin) -> None:
+    """Close the connection, also when a signal handler raises in here. An open one would be
+    closed by Python's garbage collection, which drops what a second one raises meanwhile."""
+    conn = pin.conn
+    if conn is None:
+        return
+    call = None
+    try:
+        call = _FORK_GATE.enter()
+    finally:
+        try:
+            pin.conn = None
+            if pin.pid == _FORK_GATE.pid:
+                conn.close()
+            else:  # inherited through fork(): never close the parent's connection here
+                _FORK_ORPHANS.append(conn)
+        finally:
+            del call
 
 
 _FORK_GATE = _ForkGate()
 if hasattr(os, "register_at_fork"):
+    os.register_at_fork(before=_FORK_GATE.before, after_in_child=_FORK_GATE.after_in_child)
+    # Registered last, so taken first. No signal handler runs inside built-in methods: one that
+    # raises in a hook of Python code would leave the lock locked.
     os.register_at_fork(
-        before=_FORK_GATE.before,
-        after_in_parent=_FORK_GATE.after_in_parent,
-        after_in_child=_FORK_GATE.after_in_child,
+        before=_FORK_GATE.fork_lock.acquire,
+        after_in_parent=_FORK_GATE.fork_lock.release,
+        after_in_child=_FORK_GATE.fork_lock._at_fork_reinit,  # type: ignore[attr-defined]
     )
 
 _DOC_COLUMNS = "id, name, description, created_at, page_count, mode, toc_source, metadata"
@@ -525,8 +618,11 @@ class DocStore:
     def delete_document(self, doc_id: object) -> bool:
         """Delete a document with its pages and tree. Returns False if it did not exist."""
         doc_id = validate_doc_id(doc_id)
-        with _FORK_GATE:
+        call = _FORK_GATE.enter()
+        try:
             exists = self._ensure(create=False)
+        finally:
+            del call
         if not exists:
             return False
         with self._write() as conn:
@@ -749,8 +845,7 @@ class DocStore:
         hi = min(_as_int(end, "end"), _INT64_MAX)
         return self._iter_range(doc_id, lo, hi)
 
-    @contextmanager
-    def session(self) -> Iterator[DocStore]:
+    def session(self) -> AbstractContextManager[DocStore]:
         """Reuse one connection for every call this thread makes inside the block.
 
         Opening a connection costs about 1-2 ms (more on Windows, where WAL side
@@ -760,15 +855,7 @@ class DocStore:
         lazily, holds no transaction between calls, and is closed when the
         outermost block exits.
         """
-        local = self._local
-        depth = getattr(local, "depth", 0)
-        local.depth = depth + 1
-        try:
-            yield self
-        finally:
-            local.depth = depth
-            if depth == 0:
-                self._drop_session_conn()
+        return _Session(self)
 
     def close(self) -> None:
         """Close the calling thread's session connection, if any. Idempotent; the
@@ -885,12 +972,13 @@ class DocStore:
             text = f"Document store error ({self._db_path}): {msg}"
         return GlosaError(text, code="STORE_ERROR")
 
-    def _open(self) -> sqlite3.Connection:
+    def _open(self) -> _Connection:
         conn = sqlite3.connect(
             self._db_path,
             timeout=_BUSY_TIMEOUT_MS / 1000,
             isolation_level=None,
             cached_statements=16,
+            factory=_Connection,
             check_same_thread=False,  # a fork closes idle session connections, see _ForkGate
         )
         try:
@@ -901,23 +989,25 @@ class DocStore:
             raise
         return conn
 
-    def _drop_session_conn(self) -> None:
-        local = self._local
-        conn = getattr(local, "conn", None)
-        local.conn = None
-        if conn is None:
-            return
-        if getattr(local, "pid", None) == os.getpid():
-            with _FORK_GATE:
-                _FORK_GATE.pinned.pop(id(conn), None)
-                conn.close()
-        else:  # inherited through fork(): never close the parent's connection here
-            _FORK_ORPHANS.append(conn)
+    def _pin(self) -> _Pin | None:
+        """What the calling thread's sessions share; None outside a session."""
+        ref: weakref.ref[_Pin] | None = getattr(self._local, "pin", None)
+        return None if ref is None else ref()
+
+    def _drop_session_conn(self, only: _Connection | None = None) -> None:
+        """Close the calling thread's session connection (if it is ``only``, when given)."""
+        pin = self._pin()
+        if pin is not None and (only is None or pin.conn is only):
+            _close_pinned(pin)
 
     @contextmanager
     def _connect(self, *, create: bool) -> Iterator[sqlite3.Connection | None]:
-        with _FORK_GATE, self._connection(create=create) as conn:
-            yield conn
+        call = _FORK_GATE.enter()
+        try:
+            with self._connection(create=create) as conn:
+                yield conn
+        finally:
+            del call
 
     @contextmanager
     def _connection(self, *, create: bool) -> Iterator[sqlite3.Connection | None]:
@@ -930,36 +1020,38 @@ class DocStore:
         if not self._ensure(create=create):
             yield None
             return
-        local = self._local
-        pinned = getattr(local, "depth", 0) > 0
-        conn: sqlite3.Connection | None = None
-        if pinned:
-            conn = getattr(local, "conn", None)
-            if conn is not None and (
-                getattr(local, "pid", None) != os.getpid()
-                or getattr(local, "gen", None) != self._gen
-                or getattr(local, "epoch", None) != _FORK_GATE.epoch
-            ):
-                self._drop_session_conn()  # forked, or the database file was re-created
-                conn = None
+        pin = self._pin()
+        conn: _Connection | None = None
+        if pin is not None and pin.conn is not None:
+            if pin.pid != _FORK_GATE.pid or pin.gen != self._gen or pin.conn.closed_for_fork:
+                _close_pinned(pin)  # forked, or the database file was re-created
+            elif pin.conn.in_transaction:
+                pin = None  # a call inside another one, as from a signal handler
+            else:
+                conn = pin.conn
+        pinned = pin is not None
         if conn is None:
             try:
                 conn = self._open()
             except sqlite3.Error as exc:
                 self._ready = False
                 raise self._error(exc) from exc
-            if pinned:
-                local.conn, local.pid, local.gen = conn, os.getpid(), self._gen
-                local.epoch = _FORK_GATE.epoch
-                _FORK_GATE.pinned[id(conn)] = conn
+        # A signal handler can raise at any call. So none before ``try``: see _close_pinned.
         failed = False
+        if pin is not None:
+            pin.pid, pin.gen, pin.conn = _FORK_GATE.pid, self._gen, conn
         try:
+            if pin is not None:
+                _FORK_GATE.pin(conn)
+                del pin  # the sessions decide how long it lives
             yield conn
         except sqlite3.Error as exc:
             failed = True
             if "no such table" in str(exc) or "no such column" in str(exc):
                 self._ready = False  # the file was replaced; re-initialize on the next call
             raise self._error(exc) from exc
+        except GeneratorExit:  # left over from an interrupted call: a later one may use it now
+            raise
         except BaseException:
             failed = True
             raise
@@ -967,7 +1059,7 @@ class DocStore:
             if not pinned:
                 conn.close()
             elif failed:
-                self._drop_session_conn()  # start the next call on a fresh connection
+                self._drop_session_conn(conn)  # start the next call on a fresh connection
 
     @contextmanager
     def _reading(self) -> Iterator[sqlite3.Connection | None]:

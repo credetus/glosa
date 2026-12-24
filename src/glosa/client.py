@@ -123,13 +123,17 @@ class _PageCache:
         return join_texts(parts)
 
 
-_CLIENTS: weakref.WeakSet[GlosaClient] = weakref.WeakSet()
+#: The lock of every client. Not the clients: a subclass may define ``__eq__``, and has no hash
+#: then. Not a WeakSet: Python drops what a signal handler raises inside its callback.
+_LOCKS: set[weakref.ref[Any]] = set()
 
 
 def _after_fork_in_child() -> None:
-    # Another thread may have held the lock at the fork: it would stay locked for good.
-    for client in list(_CLIENTS):
-        client._lock = threading.Lock()
+    # Another thread may have held a lock at the fork: it would stay locked for good.
+    for ref in list(_LOCKS):
+        lock = ref()
+        if lock is not None:
+            lock._at_fork_reinit()
 
 
 if hasattr(os, "register_at_fork"):
@@ -179,7 +183,7 @@ class GlosaClient:
         self._instructions = _instructions(instructions)
         self._storage_path = os.path.abspath(os.path.expanduser(os.fspath(self._index.storage_path)))
         self._lock = threading.Lock()
-        _CLIENTS.add(self)
+        _LOCKS.add(weakref.ref(self._lock, _LOCKS.discard))
         self._store: DocStore | None = None
         self._index_llm: LLMClient | None = None
         self._chat_llm: LLMClient | None = None
