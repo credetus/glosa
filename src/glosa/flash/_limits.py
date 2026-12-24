@@ -53,7 +53,7 @@ class ParseBudget:
     check or by the caller.
     """
 
-    __slots__ = ("chars_left", "deadline", "exceeded", "max_chars", "max_seconds")
+    __slots__ = ("chars_left", "deadline", "exceeded", "max_chars", "max_seconds", "reason")
 
     def __init__(self, max_chars: Optional[int] = None, max_seconds: Optional[float] = None) -> None:
         self.max_chars = max_chars
@@ -61,10 +61,11 @@ class ParseBudget:
         self.chars_left = max_chars
         self.deadline = None if max_seconds is None else monotonic() + max_seconds
         self.exceeded: Optional[str] = None
+        self.reason: Optional[str] = None  # DocumentRejected.reason for the failure
 
-    def _fail(self, message: str) -> NoReturn:
+    def _fail(self, message: str, reason: Optional[str] = None) -> NoReturn:
         if self.exceeded is None:
-            self.exceeded = message
+            self.exceeded, self.reason = message, reason
         raise ParseBudgetExceeded(self.exceeded)
 
     def charge(self, n_chars: int) -> None:
@@ -76,7 +77,8 @@ class ParseBudget:
             if self.chars_left < 0:
                 self._fail(
                     f"the PDF is too large or complex to parse: more than {self.max_chars} "
-                    "characters (max_total_chars)"
+                    "characters (max_total_chars)",
+                    "too_large",
                 )
 
     def check(self) -> None:
@@ -84,4 +86,7 @@ class ParseBudget:
         if self.exceeded is not None:
             self._fail(self.exceeded)
         if self.deadline is not None and monotonic() > self.deadline:
-            self._fail(f"parsing the PDF took longer than max_parse_seconds ({self.max_seconds} s)")
+            self._fail(
+                f"parsing the PDF took longer than max_parse_seconds ({self.max_seconds} s)",
+                "parse_timeout",
+            )

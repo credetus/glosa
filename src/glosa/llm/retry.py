@@ -21,6 +21,7 @@ server's error body into a short, safe message.
 from __future__ import annotations
 
 import math
+import os
 import random
 import re
 import threading
@@ -353,6 +354,16 @@ def error_detail(raw: bytes, reason: str = "") -> tuple[str, str]:
 
 _REFUSED: set[tuple[str, str, str]] = set()
 _REFUSED_LOCK = threading.Lock()
+
+
+def _after_fork_in_child() -> None:  # see glosa.pdf
+    global _REFUSED_LOCK
+    _REFUSED_LOCK = threading.Lock()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_after_fork_in_child)
+
 _REFUSED_MAX = 4096
 
 

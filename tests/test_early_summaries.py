@@ -26,7 +26,10 @@ def _document(rng: random.Random) -> tuple[list[dict], list[str]]:
         for _ in range(rng.randint(0, 3)):
             title = f"{rng.choice(WORDS)} {rng.choice(WORDS)} {len(printed)}".title()
             printed.append((title, n))
-            lines += [title, *(" ".join(rng.choices(WORDS, k=12)) for _ in range(rng.randint(1, 30)))]
+            lines += [
+                title,
+                *(" ".join(rng.choices(WORDS, k=12)) for _ in range(rng.randint(1, 30))),
+            ]
         if rng.random() < 0.7:
             lines.insert(0, "the end of the text from the page before " * rng.randint(1, 20))
         pages.append("\n".join(lines))

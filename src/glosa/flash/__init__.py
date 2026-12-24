@@ -77,7 +77,7 @@ def extract_toc(
     try:
         n_pages = len(pdf)
         if n_pages > limits.max_pages:
-            raise DocumentRejected(f"the PDF has {n_pages} pages, more than the limit of {limits.max_pages}")
+            raise DocumentRejected(f"the PDF has {n_pages} pages, more than the limit of {limits.max_pages}", reason="too_large")
         budget = ParseBudget(limits.max_total_chars, limits.max_parse_seconds)
         try:
             result = _run(
@@ -91,10 +91,10 @@ def extract_toc(
                 plain_texts=plain_texts,
             )
         except ParseBudgetExceeded as exc:
-            raise DocumentRejected(str(exc)) from None
+            raise DocumentRejected(str(exc), reason=budget.reason) from None
         if budget.exceeded is not None:
             # A budget failure that some stage swallowed still rejects the document.
-            raise DocumentRejected(budget.exceeded)
+            raise DocumentRejected(budget.exceeded, reason=budget.reason)
     finally:
         if owned is not None:
             owned.close()

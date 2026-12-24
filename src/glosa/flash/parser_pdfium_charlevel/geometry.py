@@ -73,13 +73,13 @@ MAX_WALK_OBJECTS = 1_000_000
 MAX_TEXT_OBJECTS = 100_000
 
 
-def _iter_text_objs(page_raw, matrix, max_visits: int = MAX_WALK_OBJECTS):
+def _iter_text_objs(page_raw, matrix, max_visits: int = MAX_WALK_OBJECTS, page_no=None, budget=None):
     """Yield ``(raw_text_obj, ancestor_matrix)`` in stream order, descending into Form XObjects (depth < 10).
 
     Iterative pre-order walk with an explicit stack (one frame per open Form
     level), so neither nesting nor fan-out can recurse; it stops after
     ``max_visits`` page objects. ``matrix`` is a reusable ``FS_MATRIX`` out
-    buffer.
+    buffer. The deadline of ``budget`` is checked every 1024 objects.
     """
     # Frame: [parent form (None: the page), ancestor matrix, depth, next index, object count].
     stack = [[None, _IDENT_MTX, 0, 0, pdfium_c.FPDFPage_CountObjects(page_raw)]]
@@ -93,8 +93,11 @@ def _iter_text_objs(page_raw, matrix, max_visits: int = MAX_WALK_OBJECTS):
         frame[3] = index + 1
         visits += 1
         if visits > max_visits:
-            log.warning("flash: a page has more than %d objects; the rest are ignored", max_visits)
+            log.warning("flash: page %s has more than %d objects; the outline ignores the rest",
+                        page_no, max_visits)
             return
+        if budget is not None and not visits & 1023:
+            budget.check()
         raw = (pdfium_c.FPDFFormObj_GetObject(parent, index) if parent is not None
                else pdfium_c.FPDFPage_GetObject(page_raw, index))
         if not raw:
@@ -118,7 +121,7 @@ def _font_address(font) -> int:
     return ctypes.c_void_p.from_buffer(font).value or 0
 
 
-def _collect_text_objs(page, text_page) -> list[dict]:
+def _collect_text_objs(page, text_page, page_no=None, budget=None) -> list[dict]:
     """Per-page list of (font_handle, fs_raw, matrix_scale_*, bbox, ...) for each text object. Used for bbox-containment lookup. Walks Form XObjects manually in stream order, composing each ancestor form's matrix. Without the composition a scaled or shifted chart's text objects land at the wrong page position and every chart glyph fails the bbox-containment lookup."""
     objects: list[dict] = []
     sz_field = ctypes.c_float(0)
@@ -129,9 +132,10 @@ def _collect_text_objs(page, text_page) -> list[dict]:
     bounds_right = ctypes.c_float(0)
     bounds_top = ctypes.c_float(0)
 
-    for raw_obj, anc_mtx in _iter_text_objs(page.raw, matrix):
+    for raw_obj, anc_mtx in _iter_text_objs(page.raw, matrix, page_no=page_no, budget=budget):
         if len(objects) >= MAX_TEXT_OBJECTS:
-            log.warning("flash: a page has more than %d text objects; the rest are ignored", MAX_TEXT_OBJECTS)
+            log.warning("flash: page %s has more than %d text objects; the outline ignores the rest",
+                        page_no, MAX_TEXT_OBJECTS)
             break
         font = pdfium_c.FPDFTextObj_GetFont(raw_obj)
         if not font:

@@ -15,6 +15,7 @@ __all__ = [
     "InvalidInputError",
     "LLMError",
     "NotFoundError",
+    "REJECTION_REASONS",
 ]
 
 
@@ -82,11 +83,34 @@ class NotFoundError(GlosaError, LookupError):
         super().__init__(*args, status_code=404, code="NOT_FOUND")
 
 
-class DocumentRejected(GlosaError):
-    """The input document cannot be indexed (not a PDF, encrypted, scanned, too large, ...)."""
+#: Every value :attr:`DocumentRejected.reason` can have (new ones may be added).
+REJECTION_REASONS = frozenset(
+    (
+        "not_pdf",  # no %PDF- header, or an empty file
+        "damaged",  # PDFium cannot open it, or it has no pages
+        "password",  # needs a password to open
+        "unsupported_encryption",
+        "too_large",  # over a size, page, character or heading limit
+        "parse_timeout",  # over max_parse_seconds
+        "no_text",  # no page has text: run OCR; the other mode would refuse it too
+        "no_structure",  # flash found no outline: mode="standard" may index it
+        "changed",  # the file changed while it was read
+    )
+)
 
-    def __init__(self, *args: Any) -> None:
+
+class DocumentRejected(GlosaError):
+    """The input document cannot be indexed (not a PDF, encrypted, scanned, too large, ...).
+
+    Attributes:
+        reason: why, one of :data:`REJECTION_REASONS`. ``"no_structure"`` is the
+            one that indexing again with ``mode="standard"`` can solve.
+    """
+
+    # reason stays optional: unpickling (Celery, multiprocessing) calls cls(*args).
+    def __init__(self, *args: Any, reason: str | None = None) -> None:
         super().__init__(*args, status_code=422, code="DOCUMENT_REJECTED")
+        self.reason = reason
 
 
 class LLMError(GlosaError):

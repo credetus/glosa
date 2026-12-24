@@ -251,7 +251,9 @@ def _flash(
     call_on_worker(gc.collect, None)
     reason = flash_rejection_reason(structure, toc_source)
     if reason is not None:
-        raise DocumentRejected(reason)
+        raise DocumentRejected(
+            reason, reason="no_text" if toc_source == "unreadable" else "no_structure"
+        )
     log.debug("glosa: flash outline with %d top-level nodes (%s)", len(structure), toc_source)
     with Summaries(
         structure,
@@ -305,7 +307,8 @@ def _standard(
     _clean_pages(page_texts, limits)
     if not any(text.strip() for text in page_texts):
         raise DocumentRejected(
-            "The PDF has no text layer (scanned or image-only); run OCR before indexing it."
+            "The PDF has no text layer (scanned or image-only); run OCR before indexing it.",
+            reason="no_text",
         )
     structure = build_tree(page_texts, llm=llm, model=model, usage=usage, cfg=cfg, unread=unread)
     return structure, page_texts, None

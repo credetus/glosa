@@ -45,6 +45,17 @@ log = logging.getLogger("glosa.pdf")
 #: Held around every pypdfium2 call in every module (PDFium is not thread-safe).
 PDFIUM_LOCK = threading.RLock()
 
+
+def _after_fork_in_child() -> None:
+    # Another thread of the parent may have held the lock; that thread does not
+    # exist here, so nobody would ever release it.
+    global PDFIUM_LOCK
+    PDFIUM_LOCK = threading.RLock()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_after_fork_in_child)
+
 #: The ``%PDF-`` header must start within this many bytes of the file start,
 #: the window PDF readers (PDFium included) scan.
 HEADER_WINDOW = 1024
@@ -104,15 +115,15 @@ def load_document(path: str | os.PathLike[str], label: str = "the PDF") -> pypdf
         if not handle:
             code = pdfium_c.FPDF_GetLastError()
             if code == pdfium_c.FPDF_ERR_PASSWORD:
-                raise DocumentRejected(f"{label} is encrypted and needs a password; decrypt it before indexing")
+                raise DocumentRejected(f"{label} is encrypted and needs a password; decrypt it before indexing", reason="password")
             if code == pdfium_c.FPDF_ERR_SECURITY:
-                raise DocumentRejected(f"{label} is encrypted with an unsupported security handler")
+                raise DocumentRejected(f"{label} is encrypted with an unsupported security handler", reason="unsupported_encryption")
             # PDFium's error class never quotes the file's content.
             reason = _PDFIUM_ERRORS.get(code, "no reason given")
-            raise DocumentRejected(f"{label} could not be opened (PDFium: {reason})")
+            raise DocumentRejected(f"{label} could not be opened (PDFium: {reason})", reason="damaged")
         if pdfium_c.FPDF_GetPageCount(handle) < 1:
             pdfium_c.FPDF_CloseDocument(handle)
-            raise DocumentRejected(f"{label} has no pages (its page tree is empty or unreadable)")
+            raise DocumentRejected(f"{label} has no pages (its page tree is empty or unreadable)", reason="damaged")
         return pypdfium2.PdfDocument(handle)
 
 
@@ -135,11 +146,12 @@ def _check_file(path: str, limits: Limits) -> None:
     if not stat.S_ISREG(st.st_mode):
         raise InvalidInputError(f"not a regular file: {name}")
     if st.st_size == 0:
-        raise DocumentRejected(f"the file {name} is empty")
+        raise DocumentRejected(f"the file {name} is empty", reason="not_pdf")
     if st.st_size > limits.max_file_bytes:
         raise DocumentRejected(
             f"the file {name} is {st.st_size} bytes, more than the limit of "
-            f"{limits.max_file_bytes} bytes"
+            f"{limits.max_file_bytes} bytes",
+            reason="too_large",
         )
     try:
         with open(path, "rb") as fh:
@@ -149,7 +161,7 @@ def _check_file(path: str, limits: Limits) -> None:
             raise
         raise InvalidInputError(f"cannot read the PDF file {name} ({type(exc).__name__})") from None
     if b"%PDF-" not in head:
-        raise DocumentRejected(f"the file {name} is not a PDF (no %PDF- header)")
+        raise DocumentRejected(f"the file {name} is not a PDF (no %PDF- header)", reason="not_pdf")
 
 
 def open_pdf(path: str | os.PathLike[str], limits: Limits = DEFAULT_LIMITS) -> pypdfium2.PdfDocument:
@@ -192,7 +204,8 @@ def open_pdf(path: str | os.PathLike[str], limits: Limits = DEFAULT_LIMITS) -> p
             n_pages = len(pdf)
             if n_pages > limits.max_pages:
                 raise DocumentRejected(
-                    f"the PDF {name} has {n_pages} pages, more than the limit of {limits.max_pages}"
+                    f"the PDF {name} has {n_pages} pages, more than the limit of {limits.max_pages}",
+                    reason="too_large",
                 )
         except BaseException:
             pdf.close()
@@ -363,12 +376,12 @@ def _reopen(source: str | os.PathLike[str] | bytes, n_pages: int, limits: Limits
         try:
             copy = pypdfium2.PdfDocument(source)
         except pypdfium2.PdfiumError as exc:
-            raise DocumentRejected(f"the PDF could not be opened again ({exc})") from None
+            raise DocumentRejected(f"the PDF could not be opened again ({exc})", reason="damaged") from None
     else:
         copy = open_pdf(source, limits)
     if len(copy) != n_pages:
         copy.close()
-        raise DocumentRejected("the PDF changed while it was being read")
+        raise DocumentRejected("the PDF changed while it was being read", reason="changed")
     return copy
 
 
@@ -432,7 +445,7 @@ def plain_page_texts(
                         type(exc).__name__,
                     )
         except ParseBudgetExceeded as exc:
-            raise DocumentRejected(str(exc)) from None
+            raise DocumentRejected(str(exc), reason=budget.reason) from None
         finally:
             if doc is not pdf:
                 doc.close()

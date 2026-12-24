@@ -158,7 +158,8 @@ def _page_pass1(
                 if plain is not None:
                     _read_plain(page, text_page, page_idx, plain, max_chars, budget)
                     charge = False  # the same characters, counted once
-                raw_chars, objects = _extract_raw_chars(page, text_page.raw, page_vb, max_chars, budget, charge)
+                raw_chars, objects = _extract_raw_chars(
+                    page, text_page.raw, page_vb, max_chars, budget, charge, page_idx + 1)
             finally:
                 text_page.close()
             if page_rot and page_vb and _reads_upright(raw_chars, page_rot) and _turn_page(page, page_vb, page_rot):

@@ -152,7 +152,7 @@ def _parse(content: str, max_title_chars: int) -> list[_Heading]:
             if not title:
                 continue
         if len(found) >= MAX_HEADINGS:
-            raise DocumentRejected(f"The markdown file has more than {MAX_HEADINGS} headings")
+            raise DocumentRejected(f"The markdown file has more than {MAX_HEADINGS} headings", reason="too_large")
         found.append(_Heading(clean_title(title, max_title_chars), line_num, level, start))
     for this, nxt in zip(found, found[1:]):
         this.end = nxt.start
@@ -277,7 +277,7 @@ def _read(md_path: Any, limits: Limits) -> tuple[str, str]:
         if not stat.S_ISREG(info.st_mode):
             raise InvalidInputError("md_path is not a regular file")
         if info.st_size > cap:
-            raise DocumentRejected(f"The markdown file is larger than {cap} bytes")
+            raise DocumentRejected(f"The markdown file is larger than {cap} bytes", reason="too_large")
         # read what fstat reported (a read(n) buffer is allocated up front, so never
         # ask for the cap itself), then whatever the file grew by, up to the cap
         chunks: list[bytes] = []
@@ -292,7 +292,7 @@ def _read(md_path: Any, limits: Limits) -> tuple[str, str]:
                 break
             want = _READ_CHUNK
         if total > cap:
-            raise DocumentRejected(f"The markdown file is larger than {cap} bytes")
+            raise DocumentRejected(f"The markdown file is larger than {cap} bytes", reason="too_large")
         data = b"".join(chunks)  # one chunk: no copy
         del chunks
     name = os.path.splitext(os.path.basename(path))[0]

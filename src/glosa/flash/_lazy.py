@@ -13,6 +13,7 @@ JSON is parsed for the build and dropped; only the compact table stays.
 
 from __future__ import annotations
 
+import os
 import threading
 from collections.abc import Callable, Iterator
 from typing import Any
@@ -20,6 +21,15 @@ from typing import Any
 __all__ = ["LazySet", "LazyTable", "dict_phrases", "dict_trie", "lazy_phrases", "lazy_trie"]
 
 _BUILD_LOCK = threading.RLock()
+
+
+def _after_fork_in_child() -> None:  # see glosa.pdf
+    global _BUILD_LOCK
+    _BUILD_LOCK = threading.RLock()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_after_fork_in_child)
 
 
 class _Lazy:

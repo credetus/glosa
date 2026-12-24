@@ -1758,9 +1758,9 @@ def build_tree(
     ):
         raise ConfigError("concurrency must be an integer between 1 and 64")
     if not pages:
-        raise DocumentRejected("The document has no pages")
+        raise DocumentRejected("The document has no pages", reason="damaged")
     if not any(text and not text.isspace() for text in pages):
-        raise DocumentRejected("The document has no extractable text")
+        raise DocumentRejected("The document has no extractable text", reason="no_text")
 
     run = _Run(pages, llm=llm, model=model, usage=usage, cfg=cfg, concurrency=concurrency)
     try:

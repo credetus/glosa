@@ -736,6 +736,8 @@ def test_default_budgets_accept_the_corpus_in_standard_mode() -> None:
     from glosa.pdf import PDFIUM_LOCK, open_pdf, plain_page_texts
 
     manifest = Path(__file__).resolve().parent / "golden" / "corpus.json"
+    if not manifest.is_file():  # an sdist: tests/golden/ is not shipped
+        pytest.skip("golden data not available")
     names = [doc["name"] for doc in json.loads(manifest.read_text(encoding="utf-8"))["documents"]]
     paths = [p for p in map(find_corpus_pdf, names) if p is not None]
     if not paths:

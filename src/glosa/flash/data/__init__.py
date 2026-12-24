@@ -19,6 +19,7 @@ Files:
 from __future__ import annotations
 
 import json
+import os
 import threading
 from importlib import resources
 from typing import Any
@@ -32,6 +33,16 @@ __all__ = [
 ]
 
 _LOCK = threading.RLock()
+
+
+def _after_fork_in_child() -> None:  # see glosa.pdf
+    global _LOCK
+    _LOCK = threading.RLock()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_after_fork_in_child)
+
 _CACHE: dict[str, Any] = {}
 
 _SCRIPT_TABLE_SIZE = 4096

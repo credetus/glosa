@@ -376,6 +376,8 @@ class DocStore:
         toc_source: str | None,
         metadata: dict | None,
         info: dict[str, Any] | None = None,
+        doc_id: str | None = None,
+        created_at: str | None = None,
     ) -> tuple[str, str]:
         """Store a document atomically and return ``(doc_id, final_name)``.
 
@@ -384,7 +386,7 @@ class DocStore:
         row, streams ``pages`` (page numbers start at 1) and stores the tree as
         compact JSON. ``pages`` is consumed while the write lock is held, so it
         should be cheap to iterate (already-extracted text). If anything fails,
-        nothing is stored.
+        nothing is stored. ``doc_id`` and ``created_at`` (default: new, now) are for imports.
 
         Raises:
             InvalidInputError: a malformed argument (checked before the transaction
@@ -411,7 +413,8 @@ class DocStore:
         ):
             raise InvalidInputError("pages must be an iterable of page texts")
 
-        doc_id = new_doc_id()
+        doc_id = new_doc_id() if doc_id is None else validate_doc_id(doc_id)
+        created_at = _utc_now_iso() if created_at is None else _name_arg(created_at, "created_at")
         rows = _PageRows(doc_id, pages)
         with self._write() as conn:
             final_name = self._unique_name(conn, name)
@@ -421,7 +424,7 @@ class DocStore:
                     doc_id,
                     final_name,
                     description,
-                    _utc_now_iso(),
+                    created_at,
                     mode,
                     toc_source,
                     meta_json,

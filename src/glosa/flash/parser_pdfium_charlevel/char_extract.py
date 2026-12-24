@@ -24,7 +24,7 @@ from .text_normalize import (
 
 def _extract_raw_chars(
     page, text_page, view_box: tuple | None = None, max_chars: int | None = None,
-    budget=None, charge: bool = True,
+    budget=None, charge: bool = True, page_no: int | None = None,
 ) -> tuple[list[dict], list[dict]]:
     """First pass: walk textpage chars and attach font info via the bbox-containing text-object lookup. Returns ``(raw_chars, objects)``; glyph widths and the identity-matrix Type-3 size override are applied later, after document-wide Type-3 extents are known.
 
@@ -37,9 +37,10 @@ def _extract_raw_chars(
     ``budget`` (a ``_limits.ParseBudget``, optional) is charged the chars to
     be read before the first one (unless ``charge`` is False: a page read a
     second time) and its deadline is checked every ``BUDGET_CHECK_MASK + 1``
-    chars; either raises ``ParseBudgetExceeded``.
+    chars and every 1024 page objects; either raises ``ParseBudgetExceeded``.
+    ``page_no`` (1-based) is named in warnings.
     """
-    objects = _collect_text_objs(page, text_page)
+    objects = _collect_text_objs(page, text_page, page_no, budget)
     if not objects:
         return [], []
     obj_index = _build_obj_index(objects, view_box)

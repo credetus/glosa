@@ -360,6 +360,24 @@ class GlosaClient:
             stacklevel=3,
         )
 
+    def import_pageindex(self, storage_path: str | os.PathLike[str]) -> dict[str, Any]:
+        """Copy the documents of a local pageindex library (its ``storage_path``) into this one.
+
+        Needs neither the PDFs nor a model: trees, summaries, page texts, names,
+        metadata and creation times are kept as they are. ``pi-<hex>`` becomes
+        ``gl-<hex>``, so stored ids can be translated without a table, and a
+        second run skips what is already here. The pageindex folder is only read.
+
+        Returns ``{"imported": [{"source_id", "doc_id", "name"}], "skipped":
+        [{"source_id", "doc_id"}], "failed": [{"source_id", "error"}]}``.
+
+        Raises:
+            NotFoundError: ``storage_path`` holds no pageindex library.
+        """
+        from .pageindex_import import import_pageindex
+
+        return import_pageindex(storage_path, store=self._get_store(), limits=self._limits)
+
     # ------------------------------------------------------------------ library
 
     def list_documents(
