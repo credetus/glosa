@@ -97,6 +97,7 @@ def extract_toc(
     max_page_chars: Optional[int] = None,
     max_title_chars: Optional[int] = None,
     budget: Any = None,
+    plain_texts: Any = None,
 ) -> dict:
     """Run the full pipeline on an open ``pypdfium2.PdfDocument``.
 
@@ -133,7 +134,7 @@ def extract_toc(
 
         bookmarks = read_bookmarks(pdf, max_bookmarks, max_title_chars)
     with shared_token_strings():
-        pages, doc_stats = build_pages(pdf, release_document, max_page_chars, budget)
+        pages, doc_stats = build_pages(pdf, release_document, max_page_chars, budget, plain_texts)
         n_pages = len(pages)
         # The layout graph (pages, blocks, lines, spans, tokens) lives only
         # inside _detect; it is released when _detect returns, before the
@@ -142,6 +143,11 @@ def extract_toc(
             pages, doc_stats, max_title_chars, check
         )
         del pages, doc_stats
+    if plain_texts is not None:
+        # A page whose layout failed (or found no block) keeps its plain text.
+        for index, text in enumerate(page_texts):
+            if not text.strip():
+                page_texts[index] = plain_texts[index]
     check()
 
     result = {

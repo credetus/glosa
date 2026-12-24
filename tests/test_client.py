@@ -8,7 +8,6 @@ that need a corpus PDF skip when it is missing.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import threading
@@ -23,10 +22,10 @@ import glosa
 from conftest import find_corpus_pdf
 from glosa import GlosaClient
 from glosa.errors import ConfigError, GlosaError, InvalidInputError, NotFoundError
+from glosa.pdf import PDFIUM_LOCK, open_pdf, plain_page_texts
 from glosa.tree import iter_nodes, iter_with_depth
 from mock_llm import MockLLM, chat_response, plausible_reply, sse_chunks
 
-GOLDEN = Path(__file__).resolve().parent / "golden"
 READ_TOOLS = ["browse_documents", "get_document", "get_document_structure", "get_page_content"]
 
 
@@ -95,7 +94,7 @@ def _tool_names(req: dict[str, Any]) -> list[str]:
 # --------------------------------------------------------------------------- indexing
 
 
-def test_submit_flash_stores_the_flash_page_texts(client: GlosaClient, v3: dict) -> None:
+def test_submit_flash_stores_the_plain_page_texts(client: GlosaClient, v3: dict) -> None:
     assert set(v3) == {"doc_id", "name", "usage"}
     assert v3["name"] == "deepseek-v3.pdf"
     assert v3["doc_id"].startswith("gl-") and len(v3["doc_id"]) == 35
@@ -110,13 +109,12 @@ def test_submit_flash_stores_the_flash_page_texts(client: GlosaClient, v3: dict)
     assert doc["created_at"].endswith("Z")
     pages = client.get_page_content(v3["doc_id"], (1, 53))
     assert [p["page"] for p in pages] == list(range(1, 54))
-    # One text source: the stored pages are exactly flash's page_texts (golden
-    # hashes; the goldens are not shipped in the sdist).
-    golden_path = GOLDEN / "deepseek-v3.toc.json"
-    if golden_path.is_file():
-        golden = json.loads(golden_path.read_text(encoding="utf-8"))
-        digests = [hashlib.sha256(p["text"].encode("utf-8", "surrogatepass")).hexdigest() for p in pages]
-        assert digests == golden["page_text_sha256"]
+    # The stored pages are the plain text standard mode reads too, not the layout
+    # blocks' text the outline was made from.
+    path = _corpus("deepseek-v3.pdf")
+    with PDFIUM_LOCK:
+        want = plain_page_texts(open_pdf(path), source=path)
+    assert [p["text"] for p in pages] == want
 
 
 def test_flash_tree_is_well_formed(client: GlosaClient, v3: dict) -> None:

@@ -36,6 +36,7 @@ from .text import sanitize_filename, scrub_surrogates, truncate_filename
 
 if TYPE_CHECKING:  # pragma: no cover
     from .llm.http import LLMClient
+    from .pdf import PlainPages
     from .store import DocStore
 
 __all__ = ["MODES", "submit_document", "validate_metadata"]
@@ -168,7 +169,7 @@ def _flash(
     llm: LLMClient,
     model: str,
     usage: Usage,
-) -> tuple[list[dict], list[str], str]:
+) -> tuple[list[dict], PlainPages, str]:
     from .flash import extract_toc
     from .flash.api import flash_rejection_reason, prepare_structure
     from .optimize import optimize_tree
@@ -181,11 +182,20 @@ def _flash(
             # close_document: PDFium's per-document cache is freed as soon as the
             # last page is read, before the layout stages.
             result = extract_toc(
-                pdf, use_embedded_toc=cfg.use_embedded_toc, limits=limits, close_document=True
+                pdf,
+                use_embedded_toc=cfg.use_embedded_toc,
+                limits=limits,
+                close_document=True,
+                with_plain_texts=True,
             )
         finally:
             pdf.close()
-    page_texts: list[str] = result["page_texts"]
+    # Two texts per page: the layout blocks' text places the outline's headings and
+    # refines it; the plain text, which keeps a table row on one line, is what is
+    # stored, summarized and read back.
+    layout_texts: list[str] = result["page_texts"]
+    page_texts: PlainPages = result["plain_texts"]
+    _clean_pages(layout_texts, limits)
     _clean_pages(page_texts, limits)
     structure, toc_source = prepare_structure(result, max_title_chars=limits.max_title_chars)
     del result
@@ -196,7 +206,7 @@ def _flash(
     log.debug("glosa: flash outline with %d top-level nodes (%s)", len(structure), toc_source)
     optimize_tree(
         structure,
-        page_texts,
+        layout_texts,
         mode=cfg.optimize,
         llm=llm,
         model=model,
@@ -204,6 +214,7 @@ def _flash(
         concurrency=cfg.summary_concurrency,
         summary_words=cfg.summary_max_words,
     )
+    del layout_texts
     summarize_tree(
         structure,
         page_texts,
@@ -226,7 +237,7 @@ def _standard(
     llm: LLMClient,
     model: str,
     usage: Usage,
-) -> tuple[list[dict], list[str], str | None]:
+) -> tuple[list[dict], PlainPages, str | None]:
     from .pdf import PDFIUM_LOCK, open_pdf, plain_page_texts
     from .standard import build_tree
 

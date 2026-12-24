@@ -118,9 +118,26 @@ def _safe_page_meta(pdf: Any, page_idx: int) -> tuple[Any, int]:
                 raise
 
 
+def _read_plain(page: Any, text_page: Any, page_idx: int, plain: Any, max_chars: Optional[int], budget: Any) -> bool:
+    """Put the page's plain text into ``plain``; whether it was read (and so charged to ``budget``).
+
+    Read before the layout glyphs, so a page whose layout fails keeps its text.
+    """
+    try:
+        plain.read(page_idx, page, text_page, max_chars, budget)
+    except ParseBudgetExceeded:
+        raise
+    except Exception as exc:
+        if is_foreign(exc):
+            raise
+        page_failed(page_idx + 1, "plain text", exc)
+        return False
+    return True
+
+
 def _page_pass1(
     pdf: Any, page_idx: int, type3_ext: dict, max_chars: Optional[int] = None,
-    budget: Any = None, charge: bool = True,
+    budget: Any = None, charge: bool = True, plain: Any = None,
 ) -> tuple[Any, list[dict], Any, int]:
     """Pass-1 body for ONE page: extract raw chars and accumulate Type-3 extents into ``type3_ext``.
 
@@ -136,6 +153,8 @@ def _page_pass1(
         page_vb, page_rot = _page_meta(page)
         text_page = page.get_textpage()
         try:
+            if plain is not None and _read_plain(page, text_page, page_idx, plain, max_chars, budget):
+                charge = False  # the same characters, counted once
             raw_chars, _objects = _extract_raw_chars(page, text_page.raw, page_vb, max_chars, budget, charge)
             _accumulate_type3_extents(raw_chars, type3_ext)
         finally:
@@ -240,6 +259,7 @@ def _page_spans(raw: list[dict]) -> list[Span]:
 
 def parse_charlevel_meta(
     pdf: Any, max_page_chars: Optional[int] = None, budget: Any = None,
+    plain_texts: Any = None,
 ) -> tuple[list[list[Span]], list[tuple[Any, int]]]:
     """Spans per page plus ``(view box, /Rotate)`` per page for an open ``pypdfium2.PdfDocument``.
 
@@ -272,12 +292,16 @@ def parse_charlevel_meta(
     page_meta: list[tuple[Any, int]] = [(None, 0)] * n_pages
     type3_ext: dict = {}
     held: dict[int, Any] = {}
+    if plain_texts is not None:
+        plain_texts.expect(n_pages)
     try:
         for page_idx in range(n_pages):
             if check is not None:
                 check()
             try:
-                page, raw_chars, page_vb, page_rot = _page_pass1(pdf, page_idx, type3_ext, max_page_chars, budget)
+                page, raw_chars, page_vb, page_rot = _page_pass1(
+                    pdf, page_idx, type3_ext, max_page_chars, budget, plain=plain_texts
+                )
             except ParseBudgetExceeded:
                 raise
             except Exception as exc:

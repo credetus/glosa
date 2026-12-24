@@ -24,7 +24,14 @@ from .errors import DocumentRejected, InvalidInputError, NotFoundError
 from .flash._limits import ParseBudget, ParseBudgetExceeded
 from .text import scrub_surrogates
 
-__all__ = ["HEADER_WINDOW", "PDFIUM_LOCK", "load_document", "open_pdf", "plain_page_texts"]
+__all__ = [
+    "HEADER_WINDOW",
+    "PDFIUM_LOCK",
+    "PlainPages",
+    "load_document",
+    "open_pdf",
+    "plain_page_texts",
+]
 
 log = logging.getLogger("glosa.pdf")
 
@@ -35,8 +42,8 @@ PDFIUM_LOCK = threading.RLock()
 #: the window PDF readers (PDFium included) scan.
 HEADER_WINDOW = 1024
 
-# PDFium reports a hyphen it removed at a line break as U+0002.
-_TEXT_FIXES = str.maketrans({"\x02": "-", "\x00": None})
+# PDFium puts U+FFFE (U+0002 in some builds) in the place of a line-end hyphen and its line break.
+_TEXT_FIXES = str.maketrans({"\ufffe": "-\n", "\x02": "-\n", "\x00": None})
 
 #: :func:`plain_page_texts` reads at most this many pages from one open
 #: document. PDFium keeps every loaded page's parsed content (fonts, objects)
@@ -179,8 +186,65 @@ def open_pdf(path: str | os.PathLike[str], limits: Limits = DEFAULT_LIMITS) -> p
     return pdf
 
 
-def _page_text(pdf: pypdfium2.PdfDocument, index: int, max_chars: int, budget: ParseBudget) -> str:
-    """Page ``index``'s text, at most ``max_chars`` characters, charged to ``budget``.
+class PlainPages(list[str]):
+    """Plain page texts plus ``notes``: why a 1-based page lacks text, or that it was cut.
+
+    A note is ``"failed"`` (the page or its characters could not be read),
+    ``"image"`` (no text, but pictures or drawings), ``"blank"`` or ``"truncated"``.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.notes: dict[int, str] = {}
+
+    def expect(self, n_pages: int) -> None:
+        """Every page counts as unread until :meth:`read` has read it."""
+        self[:] = [""] * n_pages
+        self.notes = dict.fromkeys(range(1, n_pages + 1), "failed")
+
+    def read(
+        self,
+        index: int,
+        page: pypdfium2.PdfPage,
+        textpage: pypdfium2.PdfTextPage,
+        max_chars: int | None,
+        budget: ParseBudget | None,
+    ) -> None:
+        """Page ``index``'s text: at most ``max_chars`` characters, charged to ``budget``
+        before any is read, cleaned as :func:`plain_page_texts` describes."""
+        total = max(textpage.count_chars(), 0)
+        count = total if max_chars is None else min(total, max_chars)
+        if budget is not None:
+            budget.charge(count)
+        raw = textpage.get_text_range(0, count) if count else ""
+        text = scrub_surrogates(raw.replace("\r\n", "\n").translate(_TEXT_FIXES))
+        self[index] = text[:max_chars]
+        if not text.strip():
+            # characters, but none that maps to text: unreadable, not blank
+            unread = count and not raw.strip("\x00")
+            note = "failed" if unread else "image" if _shows_something(page) else "blank"
+        elif count < total or len(self[index]) < len(text):
+            note = "truncated"
+        else:
+            self.notes.pop(index + 1, None)
+            return
+        self.notes[index + 1] = note
+
+
+def _shows_something(page: pypdfium2.PdfPage) -> bool:
+    """Whether the page paints anything but text."""
+    count = min(pdfium_c.FPDFPage_CountObjects(page), 10_000)
+    return any(
+        pdfium_c.FPDFPageObj_GetType(pdfium_c.FPDFPage_GetObject(page, i))
+        != pdfium_c.FPDF_PAGEOBJ_TEXT
+        for i in range(count)
+    )
+
+
+def _read_page(
+    pdf: pypdfium2.PdfDocument, index: int, max_chars: int, budget: ParseBudget, out: PlainPages
+) -> None:
+    """Read page ``index``'s text into ``out``, at most ``max_chars`` characters, charged to ``budget``.
 
     The budget's deadline is checked again once PDFium has loaded the page and
     its text page (the slow part of a page with a huge content stream), and
@@ -192,18 +256,11 @@ def _page_text(pdf: pypdfium2.PdfDocument, index: int, max_chars: int, budget: P
         textpage = page.get_textpage()
         try:
             budget.check()
-            count = textpage.count_chars()
-            if count <= 0:
-                return ""
-            count = min(count, max_chars)
-            budget.charge(count)
-            text = textpage.get_text_range(0, count)
+            out.read(index, page, textpage, max_chars, budget)
         finally:
             textpage.close()
     finally:
         page.close()
-    text = text.replace("\r\n", "\n").translate(_TEXT_FIXES)
-    return scrub_surrogates(text)[:max_chars]
 
 
 def _reopen(source: str | os.PathLike[str] | bytes, n_pages: int, limits: Limits) -> pypdfium2.PdfDocument:
@@ -230,12 +287,12 @@ def plain_page_texts(
     limits: Limits = DEFAULT_LIMITS,
     *,
     source: str | os.PathLike[str] | bytes | None = None,
-) -> list[str]:
+) -> PlainPages:
     """The plain text of every page (standard mode's input), one string per page.
 
     PDFium's text in content order, with ``\\r\\n`` turned into ``\\n``, its
-    line-break hyphen marker (U+0002) turned back into ``-``, NULs removed,
-    lone surrogates replaced, and at most ``limits.max_page_chars`` characters
+    marker for a line-end hyphen (U+FFFE) turned back into ``-`` and a new line,
+    NULs removed, lone surrogates replaced, and at most ``limits.max_page_chars`` characters
     per page. Each page and text page is closed before the next is loaded. A
     page PDFium cannot load gives ``""`` (logged as a warning, without text).
 
@@ -259,10 +316,11 @@ def plain_page_texts(
     """
     if not isinstance(limits, Limits):
         limits = Limits.from_value(limits)
-    texts: list[str] = []
+    texts = PlainPages()
     budget = ParseBudget(limits.max_total_chars, limits.max_parse_seconds)
     with PDFIUM_LOCK:
         n_pages = len(pdf)
+        texts.expect(n_pages)
         if n_pages <= REOPEN_PAGES:
             source = None
         doc = pdf
@@ -275,14 +333,13 @@ def plain_page_texts(
                         doc = pdf
                     doc = _reopen(source, n_pages, limits)
                 try:
-                    texts.append(_page_text(doc, index, limits.max_page_chars, budget))
+                    _read_page(doc, index, limits.max_page_chars, budget, texts)
                 except pypdfium2.PdfiumError as exc:
                     log.warning(
                         "glosa: page %d could not be read (%s); its text is left empty",
                         index + 1,
                         type(exc).__name__,
                     )
-                    texts.append("")
         except ParseBudgetExceeded as exc:
             raise DocumentRejected(str(exc)) from None
         finally:

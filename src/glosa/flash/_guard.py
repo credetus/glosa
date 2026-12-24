@@ -31,8 +31,8 @@ def describe(exc: BaseException) -> str:
 
 
 def page_failed(page_number: int, stage: str, exc: BaseException) -> None:
-    """Warn that ``stage`` failed on 1-based ``page_number``, which is then left empty."""
-    log.warning("flash: page %d: %s failed (%s); the page is left empty", page_number, stage, describe(exc))
+    """Warn that ``stage`` failed on 1-based ``page_number``, which then has no layout blocks."""
+    log.warning("flash: page %d: %s failed (%s); its layout is ignored", page_number, stage, describe(exc))
 
 
 def stage_failed(stage: str, exc: BaseException, fallback: str) -> None:

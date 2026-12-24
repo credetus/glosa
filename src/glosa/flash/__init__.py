@@ -25,6 +25,7 @@ def extract_toc(
     use_embedded_toc: bool = True,
     limits: Limits = DEFAULT_LIMITS,
     close_document: bool = False,
+    with_plain_texts: bool = False,
 ) -> dict[str, Any]:
     """Detect the outline of ``pdf`` from its layout.
 
@@ -63,9 +64,11 @@ def extract_toc(
     ``toc_source`` one of ``"detected"``, ``"bookmarks"`` or ``"hybrid"``.
     """
     from ..errors import DocumentRejected
+    from ..pdf import PlainPages
     from ._limits import ParseBudget, ParseBudgetExceeded
     from .main import extract_toc as _run
 
+    plain_texts = PlainPages() if with_plain_texts else None
     owned = None
     if isinstance(pdf, (str, os.PathLike)):
         from ..pdf import load_document
@@ -85,6 +88,7 @@ def extract_toc(
                 max_page_chars=limits.max_page_chars,
                 max_title_chars=limits.max_title_chars,
                 budget=budget,
+                plain_texts=plain_texts,
             )
         except ParseBudgetExceeded as exc:
             raise DocumentRejected(str(exc)) from None
@@ -94,10 +98,13 @@ def extract_toc(
     finally:
         if owned is not None:
             owned.close()
-    return {
+    out = {
         "structure": result["structure"],
         "page_texts": result["page_texts"],
         "toc_source": result["toc_source"],
         "doc_title": result["doc_title"],
         "has_abstract_or_references_section": result["has_abstract_or_references_section"],
     }
+    if plain_texts is not None:
+        out["plain_texts"] = plain_texts
+    return out

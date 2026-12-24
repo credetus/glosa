@@ -71,6 +71,7 @@ def build_pages(
     release_document: Optional[Callable[[], None]] = None,
     max_page_chars: Optional[int] = None,
     budget: Any = None,
+    plain_texts: Any = None,
 ) -> tuple[list[PageView], DocStats]:
     """Every page of the open ``pypdfium2.PdfDocument`` laid out with its blocks in reading order, and the document's statistics.
 
@@ -81,7 +82,7 @@ def build_pages(
     ``parse_charlevel_meta``; here its deadline is also checked before every
     page's line and block layout.
     """
-    parsed, page_meta = parse_charlevel_meta(pdf, max_page_chars, budget)
+    parsed, page_meta = parse_charlevel_meta(pdf, max_page_chars, budget, plain_texts)
     if release_document is not None:
         release_document()
     check = budget.check if budget is not None else _no_check
