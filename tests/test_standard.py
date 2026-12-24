@@ -947,6 +947,9 @@ def _refuse(fake: Fake, page: int, answer: Any) -> None:
         "null",
         '{"error": "I cannot process this content."}',
         "I cannot help with pages [6].",
+        '{"refusal": "I cannot help with that.", "headings": []}',
+        '{"success": false, "message": "The text was blocked.", "data": []}',
+        '{"errors": ["blocked"], "data": []}',
         ('[{"structure": "2.1", "ti', "length"),  # cut short, nothing usable
     ],
     ids=str,
@@ -1226,6 +1229,39 @@ def test_the_windows_searched_are_capped(monkeypatch):
     assert search(["Nowhere"]) == ST.MAX_WINDOWS  # per entry
     monkeypatch.setattr(ST, "MAX_EXTRA_WINDOWS", 9)
     assert search(["Nowhere", "Not here", "Nor here"]) == 3 + 9  # per run
+
+
+def test_pages_that_were_not_searched_for_an_entry_are_reported():
+    """A contents list whose sections have no page numbers, in more long chapters than are searched."""
+    sections, start = [], 4
+    for c in range(1, 11):
+        sections.append((str(c), f"Chapter {c}", start, True))
+        sections += [(f"{c}.{k}", f"Section {c}-{k}", start + k * 20 // 11, True) for k in range(1, 11)]
+        start += 20
+    toc = [f"{no} {t}" + ("" if "." in no else f" ........ {p - 3}") for no, t, p, _ in sections]
+    tree, unread = _unread(report(n=start - 1, toc_lines=toc, sections=sections, words=900), Fake())
+
+    lost = [page for _, title, page, _ in sections if f"'{title}'" not in repr(tree)]
+    assert lost and unread >= set(lost)
+    assert len(unread) < start / 2
+
+
+def test_unsearched_pages_do_not_hide_an_outline_that_ends_early():
+    """The outline must reach far enough into the document, wherever the search ended."""
+    run = _far_conclusion(Fake())
+    seen = []
+    try:
+        run._with_page_numbers = lambda toc, toc_pages: (
+            [{"title": "Results", "physical_index": 10}], set(range(20, 61))
+        )
+        run._verify = lambda items, lo, last: seen.append(last) or ST._Verdict()
+        run._no_page_numbers = lambda *_: (_ for _ in ()).throw(ST._StepFailed("stop"))
+        run._no_toc = lambda lo, hi: (_ for _ in ()).throw(ST._StepFailed("stop"))
+        with pytest.raises(ST._ProcessingFailed):
+            run.meta(ST._WITH_PAGES, 1, 60, "toc", [1])
+    finally:
+        run.close()
+    assert seen == [60]
 
 
 def test_none_inside_titles_is_kept():

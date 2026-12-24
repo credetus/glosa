@@ -636,9 +636,8 @@ def _is_list_reply(text: str) -> bool:
     object or numbers in brackets."""
     value = parse_json(text) if text else None
     if isinstance(value, dict):
-        if "error" not in value and (
-            all(v is None for v in value.values()) or any(v == [] for v in value.values())
-        ):
+        rest = [v for k, v in value.items() if k != "thinking"]
+        if "error" not in value and all(v is None or v == [] for v in rest) and (rest or not value):
             return True  # "none", under whatever name
         value = _inner_list(value)
     return isinstance(value, list) and (not value or any(isinstance(v, dict) for v in value))
@@ -1006,12 +1005,13 @@ class _Run:
 
     def _in_windows(
         self, step: Callable[..., Any], jobs: Sequence[tuple[dict[str, Any] | str, int, int]]
-    ) -> list[Any]:
+    ) -> tuple[list[Any], list[int | None]]:
         """The results of ``step(subject, first page, page to go on from, last page, windows)``
-        for the jobs (subject, first page, last page). Every job gets its first window; then
-        the further ones are shared out in the jobs' order among those not finished, round by
-        round, so that the result does not depend on which reply comes first. ``step`` returns
-        its result, how many windows it used and the page to go on from (None: finished)."""
+        for the jobs (subject, first page, last page), and the page each would have gone on
+        from (None: finished). Every job gets its first window; then the further ones are
+        shared out in the jobs' order among those not finished, round by round, so that the
+        result does not depend on which reply comes first. ``step`` returns its result, how
+        many windows it used and the page to go on from (None: finished)."""
         results: list[Any] = [None] * len(jobs)
         at: list[int | None] = [lo for _, lo, _ in jobs]  # None: finished
         asked = [0] * len(jobs)
@@ -1036,7 +1036,7 @@ class _Run:
                 if share > 0:
                     extra -= share
                     shares.append((i, share))
-        return results
+        return results, at
 
     def _search(self, lo: int, hi: int, windows: int) -> Iterator[tuple[int, int]]:
         """Pages ``lo..hi`` as at most ``windows`` windows, one after the other."""
@@ -1252,9 +1252,10 @@ class _Run:
                 return idx, used, None
         return None, used, lo
 
-    def _locate_missing(self, entries: list[Node]) -> None:
+    def _locate_missing(self, entries: list[Node]) -> set[int]:
         """Locate, in parallel, each entry that has no physical_index yet, in the
-        pages between its nearest known neighbours (WINDOW_TOKENS of them per prompt)."""
+        pages between its nearest known neighbours (WINDOW_TOKENS of them per prompt).
+        Returns the pages where an entry was still to be searched when its windows ran out."""
         count = len(entries)
         prev = [1] * count
         nxt = [self.n] * count
@@ -1277,8 +1278,8 @@ class _Run:
                 continue
             jobs.append((i, lo, hi))
         if not jobs:
-            return
-        results = self._in_windows(
+            return set()
+        results, unsearched = self._in_windows(
             self._locate_one,
             [
                 ({"structure": entries[i]["structure"], "title": entries[i]["title"]}, lo, hi)
@@ -1289,8 +1290,13 @@ class _Run:
             if idx is not None:
                 entries[i]["physical_index"] = idx
                 entries[i].pop("page", None)
+        ranges = {(lo, hi) for (_, _, hi), lo in zip(jobs, unsearched) if lo is not None}
+        return {page for lo, hi in ranges for page in range(lo, hi + 1)}
 
-    def _with_page_numbers(self, toc: str, toc_pages: Sequence[int]) -> list[Node]:
+    def _with_page_numbers(
+        self, toc: str, toc_pages: Sequence[int]
+    ) -> tuple[list[Node], set[int]]:
+        """The entries of a contents list with page numbers, and the pages not searched for one."""
         entries = self._transform(toc)
         start0 = toc_pages[-1] + 1  # 0-based index of the first page after the TOC
         lo, hi = start0 + 1, min(start0 + self.cfg.toc_check_page_num, self.n)
@@ -1325,8 +1331,7 @@ class _Run:
                 idx = page + offset
                 if 1 <= idx <= self.n:  # else it is located like an entry without a page
                     e["physical_index"] = idx
-        self._locate_missing(entries)
-        return entries
+        return entries, self._locate_missing(entries)
 
     # ----------------------------------------------------------------- 2b. TOC without page numbers
 
@@ -1560,7 +1565,7 @@ class _Run:
                 if i not in excluded and items[i].get("physical_index") is not None:
                     last = items[i]["physical_index"]
             jobs = [(i, max(lo, prev[i]), min(hi, nxt[i])) for i in bad]
-            results = self._in_windows(
+            results, _ = self._in_windows(
                 self._fix_one, [(items[i]["title"], a, b) for i, a, b in jobs]
             )
             bad = []
@@ -1615,17 +1620,18 @@ class _Run:
         toc_pages: Sequence[int] = (),
     ) -> tuple[list[Node], set[int]]:
         """Flat entries for pages ``lo..hi`` from ``mode``, verified, else the next mode; and
-        the pages the model refused.
+        the pages the model refused or an entry was not searched on.
 
         Raises :class:`_ProcessingFailed` when the no-TOC mode fails too.
         """
         while True:
             items: list[Node] | None = None
             refused: set[int] = set()
+            unsearched: set[int] = set()
             verdict = _Verdict()
             try:
                 if mode == _WITH_PAGES:
-                    items = self._with_page_numbers(toc or "", toc_pages)
+                    items, unsearched = self._with_page_numbers(toc or "", toc_pages)
                 elif mode == _NO_PAGES:
                     items = self._no_page_numbers(toc or "", lo, hi)
                 else:
@@ -1644,10 +1650,10 @@ class _Run:
             )
             if items is not None:
                 if verdict.accuracy == 1.0 and not verdict.incorrect:
-                    return items, refused
+                    return items, refused | unsearched
                 if verdict.accuracy > ACCURACY_THRESHOLD and verdict.incorrect:
                     self._fix(items, verdict.incorrect, lo, hi)
-                    return items, refused
+                    return items, refused | unsearched
             if mode == _WITH_PAGES:
                 mode = _NO_PAGES
             elif mode == _NO_PAGES:

@@ -377,3 +377,124 @@ def test_a_page_turned_on_its_side_is_read_as_drawn(tmp_path) -> None:
         path.write_bytes(data.replace(b"/Type /Page ", b"/Type /Page /Rotate 90 "))
         b = extract_toc(open_pdf(path), close_document=True)
     assert b["structure"] == a["structure"] and b["page_texts"] == a["page_texts"]
+
+
+def _replaced(replacement: str, content: bytes) -> bytes:
+    """``content`` marked with a replacement text, as tagged PDFs do."""
+    name = (b"\xfe\xff" + replacement.encode("utf-16-be")).hex().encode()
+    return b"/Span <</ActualText<" + name + b">>> BDC " + content + b" EMC\n"
+
+
+def _both_texts(data: bytes) -> tuple[list[str], dict]:
+    """The plain text for standard mode, and what flash mode reads."""
+    import pypdfium2
+
+    from glosa.flash import extract_toc
+    from glosa.pdf import PDFIUM_LOCK, plain_page_texts
+
+    with PDFIUM_LOCK:
+        pdf = pypdfium2.PdfDocument(data)
+        plain = list(plain_page_texts(pdf))
+        flash = extract_toc(pdf, with_plain_texts=True)
+        assert list(plain_page_texts(pdf)) == plain == list(flash["plain_texts"])
+        pdf.close()
+    return plain, flash
+
+
+@pytest.mark.parametrize("blank", ["\t", "\t\x07", " ", "\u00a0", ""])
+def test_a_paragraph_behind_a_blank_replacement_is_read(blank) -> None:
+    lines = [f"Line {i} of a paragraph that is printed" for i in range(4)]
+    page = (
+        text(72, 700, "Article 59", 12)
+        + _replaced(blank, text(72, 680, "(2)"))
+        + _replaced(blank, b"".join(text(100, 680 - 14 * i, line) for i, line in enumerate(lines)))
+        + text(72, 600, "The end.")
+    )
+    plain, flash = _both_texts(document([page, text(72, 700, "Another page")]))
+    for found in (plain[0], flash["page_texts"][0]):
+        assert all(line in found for line in ["Article 59", "(2)", *lines, "The end."])
+
+
+@pytest.mark.parametrize(
+    "replacement, drawn, wanted",
+    [
+        ("\t", ". . . . . . .", False),  # a row of dots before a page number
+        (" ", "X", False),  # a space whose glyph has a meaningless code
+        ("\u2022", "n", False),  # a bullet of a symbol font
+        ("\u2022\u2022\u2022", "nnn", False),
+        ("Wort", "ABCDEFGHIJ", False),  # a font whose codes mean nothing
+        ("7", "ABCDEFGHIJ", False),
+        ("\u0393\u03b5\u03b9\u03ac \u03c3\u03bf\u03c5", "ABCDEFGHIJ", False),  # Greek
+        ("\u0410\u0411\u0411\u0410", "ABCDEFGHIJ", False),  # Cyrillic
+        ("\u0628", "ABCDEFGHIJ", False),  # Arabic
+        ("\u4e00", "ABCDEFGHIJ", False),
+        ("\u2013", "a whole line of text", True),
+        ("\u2022", "a whole line of text", True),
+        (" ", "1.", True),
+    ],
+)
+def test_only_a_blank_replacement_that_hides_text_is_ignored(replacement, drawn, wanted) -> None:
+    page = text(72, 700, "Before") + _replaced(replacement, text(72, 680, drawn)) + text(72, 660, "After")
+    plain, _ = _both_texts(document([page]))
+    assert (drawn in plain[0]) is wanted
+    assert "Before" in plain[0] and "After" in plain[0]
+    if not wanted and replacement.strip():
+        assert replacement in plain[0]
+
+
+@pytest.mark.parametrize(
+    "replacement, wanted",
+    [
+        (b"(\\t)", True),
+        (b"()", True),
+        (b"(\\245\\200)", True),  # PDFDocEncoding: a yen sign and a bullet
+        (b"(\\225)", False),  # a Polish L
+        (b"(\\357\\273\\277\\316\\224)", False),  # UTF-8: a Greek D
+        (b"(\\357\\273\\277\\342\\200\\242)", True),  # UTF-8: a bullet
+        (b"<fffe0900>", True),
+        (b"<fffe9403>", False),
+        (b"<feff001b0065006e001b0009>", True),  # a language code before the tab
+        (b"<feff001b0065006e001b0041>", False),
+    ],
+)
+def test_a_replacement_text_is_decoded_like_any_pdf_text(replacement, wanted) -> None:
+    hidden = b"/Span <</ActualText " + replacement + b">> BDC " + text(72, 680, "a whole line") + b" EMC\n"
+    plain, _ = _both_texts(document([text(72, 700, "Before") + hidden + text(72, 660, "After")]))
+    assert ("a whole line" in plain[0]) is wanted
+
+
+def test_replacements_on_one_page_are_judged_one_by_one() -> None:
+    page = (
+        _replaced("\t", text(72, 700, ". . . . ."))
+        + _replaced("\t", text(72, 680, "Printed, and hidden"))
+        + _replaced("\u2022", text(72, 660, "n"))
+        + text(72, 640, "The end")
+    )
+    (plain,), _ = _both_texts(document([page]))
+    assert "Printed, and hidden" in plain and "\u2022" in plain and ". ." not in plain
+
+
+def test_a_page_with_too_much_replacement_text_is_left_alone(monkeypatch) -> None:
+    """Many marks can share one long text, and PDFium decodes it again for each of them."""
+    from glosa.flash.parser_pdfium_charlevel import hidden_text
+
+    page = b"".join(_replaced(" " * 50, text(72, 700 - 14 * i, f"Hidden line {i}")) for i in range(20))
+    size = 2 + 2 * 50  # the byte order mark and 50 spaces
+    monkeypatch.setattr(hidden_text, "_MAX_REPLACEMENT_BYTES", 20 * size)
+    assert "Hidden line 19" in _both_texts(document([page]))[0][0]
+    monkeypatch.setattr(hidden_text, "_MAX_REPLACEMENT_BYTES", 20 * size - 1)
+    assert "Hidden" not in _both_texts(document([page]))[0][0]
+
+
+def test_the_time_limit_is_checked_at_every_replacement() -> None:
+    import pypdfium2
+
+    from glosa.flash._limits import ParseBudget, ParseBudgetExceeded
+    from glosa.flash.parser_pdfium_charlevel.hidden_text import load_text_page
+
+    pdf = pypdfium2.PdfDocument(document([_replaced(" ", text(72, 700, "Hidden line"))]))
+    page = pdf[0]
+    with pytest.raises(ParseBudgetExceeded):
+        load_text_page(pdf, 0, page, ParseBudget(1000, -1))
+    page.close()
+    pdf.close()

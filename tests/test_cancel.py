@@ -599,6 +599,51 @@ def test_requests_that_waited_together_lower_the_limit_once(mock_llm):
         assert run._at_once is not None and 1 < run._at_once <= 4
 
 
+def _one_gets_stuck(mock_llm, stuck):
+    """A healthy server that never answers the requests with these texts the first time."""
+    left = set(stuck)
+    lock = threading.Lock()
+
+    def answer(req):
+        text = req["json"]["messages"][-1]["content"]
+        with lock:
+            lost = text in left
+            left.discard(text)
+        if lost:
+            time.sleep(1.2)
+            return {"close": True}
+        return chat_response("ok")
+
+    mock_llm.default = answer
+    client = LLMClient(Backend.from_value(mock_llm.backend(timeout=0.8)))
+    client._sleep = lambda seconds: None
+    return client, lambda run, text: run.complete([{"role": "user", "content": text}], model="m").content
+
+
+def test_a_request_that_gets_stuck_alone_does_not_slow_the_run_down(mock_llm, caplog):
+    client, ask = _one_gets_stuck(mock_llm, ["alone"])
+    with client.scoped() as run:
+        assert ask(run, "alone") == "ok"
+        assert run._at_once is None
+    assert "requests at once" not in caplog.text
+
+
+def test_stuck_requests_do_not_slow_down_a_server_that_answers_the_others_quickly(mock_llm, caplog):
+    client, ask = _one_gets_stuck(mock_llm, ["5", "11"])
+    with client.scoped() as run, ThreadPoolExecutor(8) as pool:
+        assert list(pool.map(lambda i: ask(run, str(i)), range(40))) == ["ok"] * 40
+        assert run._at_once is None
+    assert "requests at once" not in caplog.text
+
+
+def test_the_warning_names_the_time_limit_in_use(mock_llm, caplog):
+    client, ask = _one_gets_stuck(mock_llm, [str(i) for i in range(4)])
+    client._total_timeout = 0.5
+    with client.scoped() as run, ThreadPoolExecutor(4) as pool:
+        assert list(pool.map(lambda i: ask(run, str(i)), range(4))) == ["ok"] * 4
+    assert caplog.text.count("did not answer within 0.5 s; sending it at most 2 requests at once") == 1
+
+
 def test_cancel_ends_the_wait_for_a_turn(mock_llm):
     run = LLMClient(Backend.from_value(mock_llm.backend())).scoped()
     run._at_once, run._sending = 1, 1

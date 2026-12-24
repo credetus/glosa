@@ -1106,13 +1106,15 @@ class RunClient(LLMClient):
 
     A server that answers one request at a time, as many local ones do, makes the
     others wait, and their read timeout runs meanwhile. After a read timeout the run
-    therefore sends half as many requests at once (see :meth:`_fail`).
+    therefore sends half as many requests at once (see :meth:`_fail`), unless the replies
+    so far came quickly: then only that request got stuck.
     """
 
     _active = 0
     _sending = 0  # calls that are not waiting before a retry
     _at_once: int | None = None  # the most of them, once a request timed out
     _lowered_at = 0.0
+    _slowest = 0.0  # the longest that a reply took
     _streams: list[Any]  # the connections still open
 
     def _extensions(self) -> dict[str, Any]:
@@ -1168,17 +1170,26 @@ class RunClient(LLMClient):
 
     def _fail(self, call: _Call, *, what: str, **kwargs: Any) -> None:
         if what == "ReadTimeout":
+            timeout = min(self._backend.timeout, self._total_timeout)
             with self._lock:
+                # A server with a queue lets the replies before the first timeout wait nearly as long.
+                queued = self._sending > 1 and not 0 < self._slowest < timeout / 2
                 # Requests sent before the last change waited behind the many of that time.
-                if call.deadline - self._total_timeout > self._lowered_at:
+                if queued and call.deadline - self._total_timeout > self._lowered_at:
                     self._at_once = max(1, min(self._at_once or self._sending, self._sending) // 2)
                     self._lowered_at = time.monotonic()
                     log.warning(
                         "the model server did not answer within %g s; sending it at most %d requests at once from now on",
-                        self._backend.timeout,
+                        timeout,
                         self._at_once,
                     )
         super()._fail(call, what=what, **kwargs)
+
+    def _remember(self, call: _Call) -> None:
+        super()._remember(call)
+        took = time.monotonic() - (call.deadline - self._total_timeout)
+        with self._lock:
+            self._slowest = max(self._slowest, took)
 
     def _pause(self, seconds: float) -> None:
         """The wait before a retry; a cancel ends it."""

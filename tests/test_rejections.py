@@ -130,7 +130,7 @@ def test_the_deadline_is_looked_at_inside_a_page_of_overlapping_texts() -> None:
 def test_page_past_the_object_limit_keeps_its_text(make, tmp_path: Path, monkeypatch, caplog) -> None:
     from glosa.flash.parser_pdfium_charlevel import geometry
 
-    monkeypatch.setattr(geometry._iter_text_objs, "__defaults__", (50, None, None))
+    monkeypatch.setattr(geometry._iter_text_objs, "__defaults__", (50, None, None, True))
     path = _pdf(tmp_path / "a.pdf", [TEXT, b"0 0 m 1 1 l S\n" * 60 + TEXT])
     client = make()
     doc = client.submit_document(path)["doc_id"]

@@ -73,13 +73,13 @@ MAX_WALK_OBJECTS = 1_000_000
 MAX_TEXT_OBJECTS = 100_000
 
 
-def _iter_text_objs(page_raw, matrix, max_visits: int = MAX_WALK_OBJECTS, page_no=None, budget=None):
+def _iter_text_objs(page_raw, matrix, max_visits: int = MAX_WALK_OBJECTS, page_no=None, budget=None, warn=True):
     """Yield ``(raw_text_obj, ancestor_matrix)`` in stream order, descending into Form XObjects (depth < 10).
 
     Iterative pre-order walk with an explicit stack (one frame per open Form
     level), so neither nesting nor fan-out can recurse; it stops after
     ``max_visits`` page objects. ``matrix`` is a reusable ``FS_MATRIX`` out
-    buffer. The deadline of ``budget`` is checked every 1024 objects.
+    buffer. The deadline of ``budget`` is checked every 1024 objects. ``warn``: log that it stopped.
     """
     # Frame: [parent form (None: the page), ancestor matrix, depth, next index, object count].
     stack = [[None, _IDENT_MTX, 0, 0, pdfium_c.FPDFPage_CountObjects(page_raw)]]
@@ -93,8 +93,9 @@ def _iter_text_objs(page_raw, matrix, max_visits: int = MAX_WALK_OBJECTS, page_n
         frame[3] = index + 1
         visits += 1
         if visits > max_visits:
-            log.warning("flash: page %s has more than %d objects; the outline ignores the rest",
-                        page_no, max_visits)
+            if warn:
+                log.warning("flash: page %s has more than %d objects; the outline ignores the rest",
+                            page_no, max_visits)
             return
         if budget is not None and not visits & 1023:
             budget.check()
@@ -112,8 +113,8 @@ def _iter_text_objs(page_raw, matrix, max_visits: int = MAX_WALK_OBJECTS, page_n
                           pdfium_c.FPDFFormObj_CountObjects(raw)])
 
 
-def _font_address(font) -> int:
-    """The FPDF_FONT handle's address, a hashable per-document font identity.
+def _address(font) -> int:
+    """A PDFium handle's address; for an FPDF_FONT, a hashable per-document font identity.
 
     Read straight from the pointer's buffer: ``ctypes.cast`` would store the
     source pointer in its own ``_objects`` dict, a reference cycle per call.
@@ -206,7 +207,7 @@ def _collect_text_objs(page, text_page, page_no=None, budget=None) -> list[dict]
             "font": font,
             # Handle address as a hashable per-document font identity; computed
             # once here so per-char consumers never re-cast.
-            "font_key": _font_address(font),
+            "font_key": _address(font),
             "fs_raw": fs_raw,
             "scale_x": scale_x,
             "scale_y": scale_y,

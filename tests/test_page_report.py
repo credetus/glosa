@@ -6,6 +6,7 @@ import json
 import logging
 import sqlite3
 import threading
+import time
 import zlib
 from base64 import a85encode
 from pathlib import Path
@@ -311,3 +312,12 @@ def test_the_damage_check_gives_up_in_time(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(pdf, "DAMAGE_CHECK_SECONDS", -1.0)
     assert _damage(tmp_path, stream(zlib.compress(b"x" * 100), FLATE)) is None
     assert pdf.damaged_streams(tmp_path / "gone.pdf") is None
+
+
+def test_the_damage_check_is_not_held_up_by_comments(tmp_path) -> None:
+    """Many ">>%" on one line, then many lines of "%", in front of the word stream."""
+    path = _pdf(tmp_path, [stream(zlib.compress(b"x" * 100), FLATE)])
+    path.write_bytes(path.read_bytes() + b">>%" * 16_000 + b"\n" + b"%\n" * 24_000 + b">>\nstream\n")
+    started = time.monotonic()
+    pdf.damaged_streams(path)
+    assert time.monotonic() - started < 2.5

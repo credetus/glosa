@@ -39,6 +39,7 @@ from .char_extract import (
     _type3_sized,
 )
 from .geometry import _compute_skew
+from .hidden_text import load_text_page
 from .merge import _merge_text_items
 from .remerge import _remerge_oblique, _remerge_rotated
 from .text_normalize import _DROP_CHARS, _apply_bidi_reordering, _reverse_if_rtl
@@ -153,7 +154,7 @@ def _page_pass1(
     """
     def read(page: Any, plain: Any, charge: bool) -> tuple[list[dict], Any, int]:
         page_vb, page_rot = _page_meta(page)
-        text_page = page.get_textpage()
+        text_page = load_text_page(pdf, page_idx, page, budget)
         try:
             if plain is not None:
                 _read_plain(page, text_page, page_idx, plain, max_chars, budget)

@@ -356,9 +356,11 @@ def _read_page(
     the characters are charged before any is read, so a page that would pass
     the document total is never read.
     """
+    from .flash.parser_pdfium_charlevel.hidden_text import load_text_page
+
     page = pdf[index]
     try:
-        textpage = page.get_textpage()
+        textpage = load_text_page(pdf, index, page, budget)
         try:
             budget.check()
             out.read(index, page, textpage, max_chars, budget)
@@ -505,7 +507,8 @@ def damaged_streams(path: str | os.PathLike[str]) -> int | None:
                 pos = start
                 for window in _DICT_WINDOWS:
                     head = _read_at(file, max(0, at - window), min(at, window))
-                    head = _COMMENTS.sub(b"", head)
+                    # Only near the end: many ">>%" on a line make the search slow.
+                    head = head[:-4096] + _COMMENTS.sub(b"", head[-4096:])
                     if not head.rstrip().endswith(b">>") or b" obj" in head:
                         break
                 if not head.rstrip().endswith(b">>"):
