@@ -144,10 +144,13 @@ def extract_toc(
         )
         del pages, doc_stats
     if plain_texts is not None:
-        # A page whose layout failed (or found no block) keeps its plain text.
+        # Where one of the two readings failed, or the layout has no block, the other stands in.
         for index, text in enumerate(page_texts):
             if not text.strip():
                 page_texts[index] = plain_texts[index]
+            elif plain_texts.notes.get(index + 1) == "failed" and any(map(str.isalnum, text)):
+                plain_texts[index] = text.replace("\x00", "")
+                del plain_texts.notes[index + 1]
     check()
 
     result = {

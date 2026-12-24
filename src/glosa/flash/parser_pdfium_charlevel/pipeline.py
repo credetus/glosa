@@ -118,8 +118,8 @@ def _safe_page_meta(pdf: Any, page_idx: int) -> tuple[Any, int]:
                 raise
 
 
-def _read_plain(page: Any, text_page: Any, page_idx: int, plain: Any, max_chars: Optional[int], budget: Any) -> bool:
-    """Put the page's plain text into ``plain``; whether it was read (and so charged to ``budget``).
+def _read_plain(page: Any, text_page: Any, page_idx: int, plain: Any, max_chars: Optional[int], budget: Any) -> None:
+    """Put the page's plain text into ``plain`` and charge its characters to ``budget``.
 
     Read before the layout glyphs, so a page whose layout fails keeps its text.
     """
@@ -130,9 +130,7 @@ def _read_plain(page: Any, text_page: Any, page_idx: int, plain: Any, max_chars:
     except Exception as exc:
         if is_foreign(exc):
             raise
-        page_failed(page_idx + 1, "plain text", exc)
-        return False
-    return True
+        page_failed(page_idx + 1, "plain text", exc, "the layout's text is stored instead")
 
 
 def _page_pass1(
@@ -153,7 +151,8 @@ def _page_pass1(
         page_vb, page_rot = _page_meta(page)
         text_page = page.get_textpage()
         try:
-            if plain is not None and _read_plain(page, text_page, page_idx, plain, max_chars, budget):
+            if plain is not None:
+                _read_plain(page, text_page, page_idx, plain, max_chars, budget)
                 charge = False  # the same characters, counted once
             raw_chars, _objects = _extract_raw_chars(page, text_page.raw, page_vb, max_chars, budget, charge)
             _accumulate_type3_extents(raw_chars, type3_ext)

@@ -44,7 +44,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from typing import Any
 
-from .errors import ConfigError, GlosaError, InvalidInputError
+from .errors import ConfigError, GlosaError, InvalidInputError, is_foreign
 from .text import scrub_surrogates, truncate_filename
 
 __all__ = [
@@ -303,9 +303,9 @@ def _exists(path: str) -> bool:
     OSError) for a missing file."""
     try:
         os.lstat(path)
-    except TimeoutError:
-        raise
-    except (OSError, ValueError):
+    except (OSError, ValueError) as exc:
+        if is_foreign(exc):
+            raise
         return False
     return True
 
@@ -946,6 +946,8 @@ class DocStore:
                 ) from None
             return  # another thread or process created the database first
         except OSError as exc:
+            if is_foreign(exc):
+                raise
             raise GlosaError(
                 f"Cannot create the document store at {root}: {exc.strerror or exc}",
                 code="STORE_ERROR",
@@ -960,6 +962,8 @@ class DocStore:
             with open(self._db_path, "rb") as fh:
                 head = fh.read(len(_SQLITE_MAGIC))
         except OSError as exc:
+            if is_foreign(exc):
+                raise
             raise GlosaError(
                 f"Cannot open the document store {self._db_path}: {exc.strerror or exc}",
                 code="STORE_ERROR",
@@ -1060,7 +1064,9 @@ class DocStore:
             if _POSIX:
                 try:
                     os.chmod(self._db_path, 0o600)
-                except OSError:
+                except OSError as exc:
+                    if is_foreign(exc):
+                        raise
                     log.debug("glosa store: chmod failed", exc_info=True)
             log.debug("glosa store: initialized schema v%d in %s", SCHEMA_VERSION, self._db_path)
 

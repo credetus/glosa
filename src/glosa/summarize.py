@@ -98,7 +98,10 @@ _FRAMING_TAG = re.compile(
 _SPACING_CONTROLS = re.compile(r"[\x0b\x0c\x1c-\x1f\x85]")
 _CONTROLS = re.compile(r"[\x00-\x08\x0e-\x1b\x7f-\x84\x86-\x9f\u202a-\u202e\u2066-\u2069]")
 _WORDS = re.compile(r"\S+")
-_LEADING_DIGITS = re.compile(r"^(\d+ )+")
+# A normalized line's section number: "2 1", or an appendix's "b 3 1"
+_SECTION_NUMBER = re.compile(r"^(?:[a-z] )?(?:\d+ )+")
+_APPENDIX = re.compile(r"^[a-z] ")
+HEADING_LINES = 3  # lines a heading may run over in the page text
 _LATIN = re.compile("[a-z]")
 
 
@@ -333,7 +336,9 @@ def _intro_text(node: Node, pages: Sequence[str], max_pages: int, limit: int) ->
 def _heading_offset(page_text: str, node: Node | None) -> int | None:
     """Offset of the one line of ``page_text`` that opens with the node's heading (its
     section number aside), or None when that cannot be told: no Latin letter to match,
-    not exactly one such line, or a same-page keeper (whose title may be rewritten)."""
+    not exactly one such line, or a same-page keeper (whose title may be rewritten).
+
+    A heading that no line holds whole is looked for over :data:`HEADING_LINES` lines."""
     if not node or node.get("_same_page"):
         return None
     from .optimize import normalize
@@ -342,18 +347,25 @@ def _heading_offset(page_text: str, node: Node | None) -> int | None:
     if not _LATIN.search(key):
         return None
     prefix = key + " "
-    hits: list[int] = []
-    offset = 0
-    for line in page_text.splitlines(keepends=True):
-        norm = normalize(line)
-        if (norm + " ").startswith(prefix) or (_LEADING_DIGITS.sub("", norm) + " ").startswith(
-            prefix
-        ):
-            hits.append(offset)
-            if len(hits) > 1:
-                return None
-        offset += len(line)
-    return hits[0] if hits else None
+
+    def opens(norm: str) -> bool:
+        return (
+            (norm + " ").startswith(prefix)
+            or (_SECTION_NUMBER.sub("", norm) + " ").startswith(prefix)
+            # "A Background" is a heading, "A background check ..." is a sentence
+            or _APPENDIX.sub("", norm) == key
+        )
+
+    lines = page_text.splitlines(keepends=True)
+    norms = [normalize(line) for line in lines]
+    hits = [i for i, norm in enumerate(norms) if opens(norm)]
+    if not hits:
+        hits = [
+            i
+            for i, norm in enumerate(norms)
+            if norm and opens(" ".join(filter(None, norms[i : i + HEADING_LINES])))
+        ]
+    return sum(map(len, lines[: hits[0]])) if len(hits) == 1 else None
 
 
 def _first_kid(node: Node) -> Node | None:

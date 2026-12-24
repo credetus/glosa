@@ -38,6 +38,7 @@ from .errors import (
     InvalidInputError,
     LLMError,
     NotFoundError,
+    is_foreign,
 )
 from .summarize import (
     UNTRUSTED_NOTE,
@@ -260,12 +261,16 @@ def _read(md_path: Any, limits: Limits) -> tuple[str, str]:
     try:
         info = os.stat(path)
     except (OSError, ValueError) as exc:
+        if is_foreign(exc):
+            raise
         raise _unreadable(exc) from (None if isinstance(exc, FileNotFoundError) else exc)
     if not stat.S_ISREG(info.st_mode):
         raise InvalidInputError("md_path is not a regular file")
     try:
         fh = open(path, "rb")  # closed by the with block below
     except OSError as exc:
+        if is_foreign(exc):
+            raise
         raise _unreadable(exc) from (None if isinstance(exc, FileNotFoundError) else exc)
     with fh:
         info = os.fstat(fh.fileno())

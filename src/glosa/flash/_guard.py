@@ -30,9 +30,11 @@ def describe(exc: BaseException) -> str:
     return f"{name} at {os.path.basename(tb.tb_frame.f_code.co_filename)}:{tb.tb_lineno}"
 
 
-def page_failed(page_number: int, stage: str, exc: BaseException) -> None:
-    """Warn that ``stage`` failed on 1-based ``page_number``, which then has no layout blocks."""
-    log.warning("flash: page %d: %s failed (%s); its layout is ignored", page_number, stage, describe(exc))
+def page_failed(
+    page_number: int, stage: str, exc: BaseException, effect: str = "its layout is ignored"
+) -> None:
+    """Warn that ``stage`` failed on 1-based ``page_number``, with ``effect``."""
+    log.warning("flash: page %d: %s failed (%s); %s", page_number, stage, describe(exc), effect)
 
 
 def stage_failed(stage: str, exc: BaseException, fallback: str) -> None:

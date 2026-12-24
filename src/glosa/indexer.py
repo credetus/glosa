@@ -231,6 +231,8 @@ def _flash(
     _clean_pages(layout_texts, limits)
     _clean_pages(page_texts, limits)
     structure, toc_source = prepare_structure(result, max_title_chars=limits.max_title_chars)
+    if not any(text.strip() for text in page_texts):
+        toc_source = "unreadable"  # glyphs, but none that maps to text
     del result
     # Collect the layout graph's leftover cycles, so its memory is released before the
     # model phase. On a worker: a signal that arrives during a collection is delivered

@@ -641,3 +641,22 @@ def test_modules_import_without_heavy_dependencies():
         [sys.executable, "-c", code], capture_output=True, text=True, timeout=60, check=True
     )
     assert out.stdout.strip() == "[]"
+
+
+@pytest.mark.parametrize(
+    ("line", "title"),
+    [
+        ("2.1 Training Data", "Training Data"),
+        ("B.3.1. Training Data", "Training Data"),  # in an appendix
+        ("B Training Data", "Training Data"),
+        ("C. Training Data", "Training Data"),
+        ("4 A Long Heading That\nRuns Over\nThree Lines", "A Long Heading That Runs Over Three Lines"),
+        ("D.2\nTraining Data", "D.2 Training Data"),
+    ],
+)
+def test_a_heading_is_found_in_the_page_text(line: str, title: str) -> None:
+    page = f"The page before.\nA training data set is a set.\n{line}\nIts text."
+    assert S._heading_offset(page, {"title": title}) == page.index(line)
+    assert S._heading_offset(f"{page}\n{line}\n", {"title": title}) is None  # which one?
+    sentence = page.replace(line, "A training data set\nand more text.")
+    assert S._heading_offset(sentence, {"title": title}) is None

@@ -10,6 +10,7 @@ document is submitted.
 
 from __future__ import annotations
 
+import ctypes
 import logging
 import os
 import re
@@ -18,7 +19,7 @@ import sys
 import threading
 import time
 import zlib
-from typing import BinaryIO
+from typing import Any, BinaryIO
 
 import pypdfium2
 import pypdfium2.raw as pdfium_c
@@ -48,8 +49,11 @@ PDFIUM_LOCK = threading.RLock()
 #: the window PDF readers (PDFium included) scan.
 HEADER_WINDOW = 1024
 
-# PDFium puts U+FFFE (U+0002 in some builds) in the place of a line-end hyphen and its line break.
-_TEXT_FIXES = str.maketrans({"\ufffe": "-\n", "\x02": "-\n", "\x00": None})
+# PDFium puts U+FFFE (U+0002 in some builds) in the place of a line-end hyphen and its line
+# break. Glyphs without text read as either too (see _mark_unmapped), or as control characters.
+_HYPHENS = re.compile("[\ufffe\x02]")
+_CONTROLS = [*range(0x01, 0x09), *range(0x0E, 0x20)]
+_TEXT_FIXES = {**dict.fromkeys(_CONTROLS, "\ufffd"), 0xFFFE: "-\n", 0x02: "-\n", 0x00: None}
 
 #: :func:`plain_page_texts` reads at most this many pages from one open
 #: document. PDFium keeps every loaded page's parsed content (fonts, objects)
@@ -125,6 +129,8 @@ def _check_file(path: str, limits: Limits) -> None:
     except FileNotFoundError:
         raise NotFoundError(f"PDF file not found: {name}") from None
     except (OSError, ValueError) as exc:  # permission, bad path characters, ...
+        if is_foreign(exc):
+            raise
         raise InvalidInputError(f"cannot access the PDF file {name} ({type(exc).__name__})") from None
     if not stat.S_ISREG(st.st_mode):
         raise InvalidInputError(f"not a regular file: {name}")
@@ -139,6 +145,8 @@ def _check_file(path: str, limits: Limits) -> None:
         with open(path, "rb") as fh:
             head = fh.read(HEADER_WINDOW)
     except OSError as exc:
+        if is_foreign(exc):
+            raise
         raise InvalidInputError(f"cannot read the PDF file {name} ({type(exc).__name__})") from None
     if b"%PDF-" not in head:
         raise DocumentRejected(f"the file {name} is not a PDF (no %PDF- header)")
@@ -223,29 +231,104 @@ class PlainPages(list[str]):
         count = total if max_chars is None else min(total, max_chars)
         if budget is not None:
             budget.charge(count)
-        raw = textpage.get_text_range(0, count) if count else ""
+        # Characters without text at both ends are left out here: pypdfium2 would do it with
+        # one level of recursion for each.
+        first, last = 0, count
+        while first < last and _has_no_text(textpage, first):
+            first += 1
+        while last > first and _has_no_text(textpage, last - 1):
+            last -= 1
+        raw = textpage.get_text_range(first, last - first) if last > first else ""
+        if _HYPHENS.search(raw):
+            raw = _mark_unmapped(raw, textpage, first, last, budget)
         text = scrub_surrogates(raw.replace("\r\n", "\n").translate(_TEXT_FIXES))
-        self[index] = text[:max_chars]
-        if not text.strip():
-            # characters, but none that maps to text: unreadable, not blank
-            unread = count and not raw.strip("\x00")
-            note = "failed" if unread else "image" if _shows_something(page) else "blank"
-        elif count < total or len(self[index]) < len(text):
+        readable = text.replace("\ufffd", "").strip()
+        self[index] = text[:max_chars] if readable else ""
+        if count < total or (readable and len(self[index]) < len(text)):
             note = "truncated"
+        elif not readable:
+            # glyphs, but none that maps to text: unreadable, not blank
+            unread = len(raw) < count or raw.strip()
+            note = "failed" if unread else "image" if _shows_something(page) else "blank"
         else:
             self.notes.pop(index + 1, None)
             return
         self.notes[index + 1] = note
 
 
+def _has_no_text(textpage: pypdfium2.PdfTextPage, index: int) -> bool:
+    return bool(pdfium_c.FPDFText_GetTextIndexFromCharIndex(textpage, index) < 0)
+
+
+def _mark_unmapped(
+    raw: str,
+    textpage: pypdfium2.PdfTextPage,
+    first: int,
+    last: int,
+    budget: ParseBudget | None,
+) -> str:
+    """``raw`` (characters ``first..last - 1``) with U+FFFD where a :data:`_HYPHENS` character
+    stands for a glyph without text, and not for a line-end hyphen."""
+    places = [
+        i for i in range(first, last) if pdfium_c.FPDFText_GetUnicode(textpage, i) in (0, 2)
+    ]
+    hyphens = {i for i in places if pdfium_c.FPDFText_IsHyphen(textpage, i) == 1}
+    if not hyphens:
+        return _HYPHENS.sub("\ufffd", raw)
+    if len(hyphens) == len(_HYPHENS.findall(raw)):
+        return raw
+    # Both kinds on one page: pair them up, less the glyphs that ``raw`` leaves out. Each
+    # lookup may walk the whole page, so the deadline is checked.
+    kinds: list[bool] = []
+    for n, i in enumerate(places):
+        if budget is not None and n % 256 == 0:
+            budget.check()
+        if not _has_no_text(textpage, i):
+            kinds.append(i in hyphens)
+    kind = iter(kinds)
+    return _HYPHENS.sub(lambda m: m.group() if next(kind, True) else "\ufffd", raw)
+
+
 def _shows_something(page: pypdfium2.PdfPage) -> bool:
-    """Whether the page paints anything but text."""
-    count = min(pdfium_c.FPDFPage_CountObjects(page), 10_000)
-    return any(
-        pdfium_c.FPDFPageObj_GetType(pdfium_c.FPDFPage_GetObject(page, i))
-        != pdfium_c.FPDF_PAGEOBJ_TEXT
-        for i in range(count)
-    )
+    """Whether the page paints anything but text and white areas."""
+    seen = 0
+    todo: list[Any] = [None]  # forms to look into (None: the page)
+    while todo:
+        form = todo.pop()
+        count = (
+            pdfium_c.FPDFPage_CountObjects(page)
+            if form is None
+            else pdfium_c.FPDFFormObj_CountObjects(form)
+        )
+        for i in range(count):
+            seen += 1
+            if seen > 10_000:
+                return True
+            obj = (
+                pdfium_c.FPDFPage_GetObject(page, i)
+                if form is None
+                else pdfium_c.FPDFFormObj_GetObject(form, i)
+            )
+            kind = pdfium_c.FPDFPageObj_GetType(obj)
+            if kind == pdfium_c.FPDF_PAGEOBJ_FORM:
+                todo.append(obj)
+            elif kind == pdfium_c.FPDF_PAGEOBJ_PATH:
+                if _is_visible_path(obj):
+                    return True
+            elif kind != pdfium_c.FPDF_PAGEOBJ_TEXT:
+                return True
+    return False
+
+
+def _is_visible_path(obj: Any) -> bool:
+    fill, stroke = ctypes.c_int(0), ctypes.c_int(0)
+    if not pdfium_c.FPDFPath_GetDrawMode(obj, fill, stroke) or stroke.value:
+        return True
+    if not fill.value:
+        return False  # it only clips
+    rgba = [ctypes.c_uint(0) for _ in range(4)]
+    known = pdfium_c.FPDFPageObj_GetFillColor(obj, *rgba)
+    return not known or any(part.value != 255 for part in rgba[:3])
 
 
 def _read_page(
@@ -298,7 +381,8 @@ def plain_page_texts(
     """The plain text of every page (standard mode's input), one string per page.
 
     PDFium's text in content order, with ``\\r\\n`` turned into ``\\n``, its
-    marker for a line-end hyphen (U+FFFE) turned back into ``-`` and a new line,
+    marker for a line-end hyphen (U+FFFE) turned back into ``-`` and a new line, U+FFFD
+    for a glyph without text between others (a page of only such glyphs gives ``""``),
     NULs removed, lone surrogates replaced, and at most ``limits.max_page_chars`` characters
     per page. Each page and text page is closed before the next is loaded. A
     page PDFium cannot load gives ``""`` (logged as a warning, without text).

@@ -245,7 +245,9 @@ def test_every_broad_handler_lets_foreign_exceptions_through() -> None:
             for node in ast.walk(func):
                 if not isinstance(node, ast.ExceptHandler):
                     continue
-                if node.type is not None and ast.unparse(node.type) != "Exception":
+                # OSError too: a TimeoutError, the usual time limit, is one
+                caught = "Exception" if node.type is None else ast.unparse(node.type)
+                if not {"Exception", "OSError"} & set(caught.strip("()").split(", ")):
                     continue
                 first = ast.unparse(node.body[0]).split("\n    ")
                 if first != [f"if is_foreign({node.name}):", "raise"]:
