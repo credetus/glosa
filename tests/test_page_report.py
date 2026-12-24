@@ -7,11 +7,12 @@ import logging
 import sqlite3
 import threading
 import zlib
+from base64 import a85encode
 from pathlib import Path
 
 import pytest
 
-from glosa import GlosaClient, __version__, pdf
+from glosa import GlosaClient, GlosaError, __version__, pdf
 from glosa.store import APPLICATION_ID, DB_FILENAME, INFO_KEYS, DocStore, new_doc_id
 from mock_llm import MockLLM, plausible_reply
 from test_flash_security import document, normal_page, stream, text
@@ -166,6 +167,35 @@ def test_a_0_2_0_library_opens_and_gets_the_new_column(tmp_path) -> None:
     conn.close()
 
 
+def _has_info(store: DocStore) -> bool:
+    with sqlite3.connect(store.db_path) as conn:
+        found = conn.execute("SELECT 1 FROM pragma_table_info('documents') WHERE name = 'info'").fetchone()
+    conn.close()
+    return found is not None
+
+
+def test_reading_a_0_2_0_library_changes_nothing(tmp_path) -> None:
+    """So a read-only one opens, and reading does not wait for whoever writes to it."""
+    doc_id = _library_0_2_0(tmp_path / "lib", ["one", ""])
+    writer = sqlite3.connect(tmp_path / "lib" / DB_FILENAME, isolation_level=None)
+    writer.execute("BEGIN IMMEDIATE")
+    try:
+        store = DocStore(tmp_path / "lib", lock_timeout=0.2)
+        assert store.get_document(doc_id)["empty_pages"] == [2]
+        assert store.list_documents()[1] == 1 and store.get_pages(doc_id, [1])
+    finally:
+        writer.execute("ROLLBACK")
+        writer.close()
+    assert not _has_info(store)
+    with pytest.raises(GlosaError):  # a document that is not stored leaves it alone, too
+        store.add_document(name="a.pdf", pages=iter([None]), tree=[], description=None, mode="flash",
+                           toc_source=None, metadata=None, info=None)
+    assert not _has_info(store) and store.get_document(doc_id)["empty_pages"] == [2]
+    store.add_document(name="a.pdf", pages=["x"], tree=[], description=None, mode="flash",
+                       toc_source=None, metadata=None, info=None)
+    assert _has_info(store) and store.get_document(doc_id)["empty_pages"] == [2]
+
+
 def test_two_openers_may_migrate_at_once(tmp_path) -> None:
     doc_id = _library_0_2_0(tmp_path / "lib", ["one", ""])
     results, barrier = [], threading.Barrier(8)
@@ -184,6 +214,7 @@ def test_two_openers_may_migrate_at_once(tmp_path) -> None:
 # --------------------------------------------------------------------------- damage
 
 FLATE = b"/Filter /FlateDecode "
+ASCII85 = b"/Filter [/ASCII85Decode /FlateDecode] "
 
 
 def _long_page(word: str) -> bytes:
@@ -228,6 +259,10 @@ def test_streams_that_lose_nothing_are_not_damaged(tmp_path) -> None:
         [stream(wrong_sum, FLATE)] * 3,  # a writer that never gets the checksum right
         [stream(b"", FLATE), stream(b"\x80" * 99, b"/Filter /DCTDecode "), stream(raw)],
         [stream(_hurt(whole), FLATE + b"/Subtype /Image ")],  # no text to lose
+        [stream(a85encode(whole) + b"~>", ASCII85)],
+        [stream(a85encode(whole, wrapcol=77) + b"\n~>\n", ASCII85)],
+        [stream(whole, FLATE + b"/Note (" + b"x" * 5000 + b") ")],
+        [stream(text(72, 700, "1 0 obj << /Filter /FlateDecode >>") + b"(stream\n no data endstream) Tj")],
     ):
         assert _damage(tmp_path, *streams) == 0
 
@@ -238,9 +273,25 @@ def test_damaged_streams_are_counted(tmp_path, monkeypatch) -> None:
     assert _damage(tmp_path, good, stream(whole[: len(whole) // 2], FLATE), good) == 1  # cut short
     assert _damage(tmp_path, good, stream(b"\xff" + whole[1:], FLATE), good) == 1  # not zlib
     assert _damage(tmp_path, good, stream(whole[:-4] + b"\1\2\3\4", FLATE), good) == 1  # garbled
+    cut = whole[: len(whole) // 2]
+    for hidden in (
+        stream(a85encode(cut) + b"~>", ASCII85),
+        stream(cut, b"/Filter /#46lateDecode "),
+        stream(cut, FLATE + b"/Note (" + b"x" * 5000 + b") "),
+        stream(cut, FLATE).replace(b"stream\n", b"stream \r\n", 1),
+    ):
+        assert _damage(tmp_path, good, hidden, good) == 1
     for size in (64, 97, 4096):  # wherever the blocks end
         monkeypatch.setattr(pdf, "_BLOCK", size)
         assert _damage(tmp_path, good, stream(_hurt(whole), FLATE), good, stream(_hurt(whole), FLATE)) == 2
+
+
+def test_streams_the_damage_check_cannot_read_make_the_result_unknown(tmp_path) -> None:
+    whole = zlib.compress(_long_page("x") * 3)
+    good, cut = stream(whole, FLATE), stream(whole[: len(whole) // 2], FLATE)
+    for other in (b"/Filter /LZWDecode ", b"/Filter 50 0 R ", b"/Filter [/ASCIIHexDecode /FlateDecode] "):
+        assert _damage(tmp_path, good, stream(b"\x80" * 99, other)) is None
+        assert _damage(tmp_path, good, stream(b"\x80" * 99, other), cut) == 1
 
 
 def test_the_damage_check_gives_up_in_time(tmp_path, monkeypatch) -> None:

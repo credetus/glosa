@@ -12,6 +12,7 @@ from __future__ import annotations
 import _thread
 import json
 import math
+import random
 import re
 import signal
 import threading
@@ -938,7 +939,17 @@ def _refuse(fake: Fake, page: int, answer: Any) -> None:
 
 
 @pytest.mark.parametrize(
-    "answer", [Err(400), "I cannot help with this document.", "", "null"], ids=str
+    "answer",
+    [
+        Err(400),
+        "I cannot help with this document.",
+        "",
+        "null",
+        '{"error": "I cannot process this content."}',
+        "I cannot help with pages [6].",
+        ('[{"structure": "2.1", "ti', "length"),  # cut short, nothing usable
+    ],
+    ids=str,
 )
 def test_a_refused_page_loses_only_itself(answer):
     fake = Fake()
@@ -974,6 +985,140 @@ def test_refused_groups_are_split_a_bounded_number_of_times():
     assert unread == set(range(1, 61))
     groups = len(list(ST.page_groups([0, *range(2400, 2400 * 61, 2400)], 1, 60)))
     assert fake.calls["generate_init"] <= groups + 2 * ST.MAX_REFUSED_SPLITS + 2
+
+
+def _unread(pages: list[str], fake: Fake, **kw) -> tuple[list[tuple], set[int]]:
+    unread: set[int] = set()
+    tree = ST.build_tree(
+        pages, llm=StubLLM(fake), model="m", usage=None, cfg=cfg(), unread=unread, **kw
+    )
+    return shape(tree), unread
+
+
+def _long_chapters() -> list[str]:
+    """Intro (3-17, no headings inside) and Body (18-57, one every three pages), both split."""
+    topics = [(f"2.{i}", f"Topic {i}", 18 + 3 * i, True) for i in range(1, 13)]
+    sections = [("1", "Intro", 3, True), ("2", "Body", 18, True), *topics, ("3", "End", 58, True)]
+    toc = ["1 Intro ........ 1", "2 Body ........ 16", "3 End ........ 56"]
+    return report(n=60, toc_lines=toc, sections=sections, words=900)
+
+
+def test_a_long_chapter_with_no_headings_inside_is_not_reported():
+    tree, unread = _unread(_long_chapters(), Fake())
+    assert [len(kids) for *_, kids in tree] == [0, 0, 13, 0] and unread == set()
+
+
+def test_pages_refused_inside_a_split_are_reported():
+    fake = Fake()
+
+    def refuse(prompt: str, _: Any) -> str | None:
+        shown = dict(pages_of(docs(prompt)[0]))
+        return "Sorry, no." if any(p >= 35 for p in shown) else None
+
+    fake.over["generate_init"] = fake.over["generate_continue"] = refuse
+    tree, unread = _unread(_long_chapters(), fake)
+    assert unread == set(range(35, 58))
+    assert [kid[0] for kid in tree[2][3]][1:] == [f"Topic {i}" for i in range(1, 6)]  # up to 34
+
+
+def test_headings_found_and_given_up_are_reported():
+    """The second look at a refused part gives headings, and all fail the title check."""
+    fake = Fake()
+    first = threading.Event()
+
+    def generate(prompt: str, _: Any) -> str | None:
+        shown = [n for n, _ in pages_of(docs(prompt)[0])]
+        if not first.is_set():
+            if shown[-1] == 60:
+                first.set()
+            return "Sorry, no." if any(18 < p < 58 for p in shown) else None
+        found = [{"structure": "1", "title": f"Bogus {p}", "physical_index": marker(p)} for p in shown]
+        return json.dumps(found)
+
+    fake.over["generate_init"] = fake.over["generate_continue"] = generate
+    pages = _long_chapters()
+    pages[1] = body(2, 900)  # no contents page
+    tree, unread = _unread(pages, fake, concurrency=1)
+    assert not any("Bogus" in title for title, *_ in tree)
+    assert unread >= set(range(20, 57))
+
+
+def test_refusals_and_searches_give_the_same_result_every_time():
+    """Which page groups are asked again, and which entries are searched further, does not
+    depend on which reply comes first."""
+    sections, toc = [], []
+    for c in range(4):
+        start = 3 + 20 * c
+        toc.append(f"{c + 1} Chapter {c + 1} ........ {start - 2}")
+        sections.append((str(c + 1), f"Chapter {c + 1}", start, True))
+        sections += [(f"{c + 1}.{k}", f"Topic {c + 1}-{k}", start + 2 * k, True) for k in range(1, 10)]
+    pages = report(n=83, toc_lines=toc, sections=sections, words=900)
+
+    def run(seed: int, concurrency: int) -> tuple:
+        fake, delays = Fake(), random.Random(seed)
+
+        def refuse(prompt: str, _: Any) -> str | None:
+            with fake.lock:
+                delay = delays.random() * 0.004
+            time.sleep(delay)
+            shown = dict(pages_of(docs(prompt)[0]))
+            return "Sorry, no." if any(p % 20 in (6, 11, 17) for p in shown) else None
+
+        fake.over["generate_init"] = fake.over["generate_continue"] = refuse
+        tree, unread = _unread(pages, fake, concurrency=concurrency)
+        missing = [{"structure": None, "title": f"Topic {c}-9"} for c in range(1, 5)] * 5
+        search = ST._Run(
+            pages, llm=StubLLM(fake), model="m", usage=None, cfg=cfg(), concurrency=concurrency
+        )
+        try:
+            search._locate_missing(missing)
+        finally:
+            search.close()
+        return tree, unread, [m.get("physical_index") for m in missing]
+
+    once = run(0, 1)
+    assert once[1] and None in once[2] and any(once[2])
+    assert all(run(seed, 8) == once for seed in range(4))
+
+
+def test_a_later_mention_of_a_title_does_not_break_the_page_order():
+    """The title check rejects the right page of Results, and a later page names it again."""
+    sections = [
+        ("1", "Intro", 3, True), ("2", "Results", 30, True), ("3", "Limits", 45, True),
+        ("4", "Notes", 60, True), ("5", "End", 100, True),
+    ]
+    pages = report(n=110, toc_lines=None, sections=sections, words=900)
+    pages[54] = "§ 2 Results\n" + pages[54]
+    fake = Fake()
+    fake.over["check_title"] = lambda prompt, _: (
+        '{"answer": "no"}' if "word30x0 " in prompt else None
+    )
+    pages_now = {"Intro": 3, "Results": 30, "Limits": 44, "Notes": 61, "End": 100}
+    items: list[dict] = [{"title": t, "physical_index": p} for t, p in pages_now.items()]
+    run = run_of(pages, fake)
+    try:
+        run._fix(items, [1, 2, 3], 1, 110)
+    finally:
+        run.close()
+    assert [item["physical_index"] for item in items] == [3, 30, 45, 60, 100]
+
+
+def test_new_pages_that_fit_together():
+    def accepted(*found: tuple[int, int, int]) -> dict[int, int]:
+        return ST._in_page_order(found)
+
+    assert accepted() == {}
+    assert accepted((1, 9, 0), (2, 9, 0), (4, 12, 50)) == {1: 9, 2: 9, 4: 12}
+    assert accepted((1, 55, 25), (2, 45, 1), (3, 60, 1)) == {2: 45, 3: 60}  # moved less
+    assert accepted((1, 90, 0), (2, 45, 9), (3, 60, 9)) == {2: 45, 3: 60}  # more entries
+
+
+def test_contents_pages_are_joined_on_a_new_line():
+    run = run_of(["CONTENTS\n1 Alpha ........ 5", "2 Beta ........ 12", body(3)], Fake())
+    try:
+        assert run._toc_text([0, 1]).splitlines()[1:] == ["1 Alpha :  5", "2 Beta :  12"]
+    finally:
+        run.close()
 
 
 def _far_conclusion(fake: Fake | None = None) -> ST._Run:

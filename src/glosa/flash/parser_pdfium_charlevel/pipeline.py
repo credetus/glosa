@@ -16,8 +16,10 @@ the layout stages only ever see finite, bounded numbers.
 
 from __future__ import annotations
 
+import ctypes
 import math
 import struct
+from collections.abc import Callable
 from typing import Any, Optional
 
 import pypdfium2.raw as pdfium_c
@@ -149,29 +151,39 @@ def _page_pass1(
     ``_extract_raw_chars``. A page with a /Rotate whose text is upright once it is applied
     is turned (``_turn_page``) and read again.
     """
-    while True:
-        page = pdf[page_idx]
+    def read(page: Any, plain: Any, charge: bool) -> tuple[list[dict], Any, int]:
+        page_vb, page_rot = _page_meta(page)
+        text_page = page.get_textpage()
         try:
-            page_vb, page_rot = _page_meta(page)
-            text_page = page.get_textpage()
-            try:
-                if plain is not None:
-                    _read_plain(page, text_page, page_idx, plain, max_chars, budget)
-                    charge = False  # the same characters, counted once
-                raw_chars, objects = _extract_raw_chars(
-                    page, text_page.raw, page_vb, max_chars, budget, charge, page_idx + 1)
-            finally:
-                text_page.close()
-            if page_rot and page_vb and _reads_upright(raw_chars, page_rot) and _turn_page(page, page_vb, page_rot):
-                page.close()
-                plain, charge = None, False
-                del raw_chars, objects
-                continue  # read it again: its /Rotate is 0 now
-            _accumulate_type3_extents(raw_chars, type3_ext)
-        except BaseException:
+            if plain is not None:
+                _read_plain(page, text_page, page_idx, plain, max_chars, budget)
+                charge = False  # the same characters, counted once
+            raw_chars, _ = _extract_raw_chars(
+                page, text_page.raw, page_vb, max_chars, budget, charge, page_idx + 1)
+        finally:
+            text_page.close()
+        return raw_chars, page_vb, page_rot
+
+    page = pdf[page_idx]
+    try:
+        raw_chars, page_vb, page_rot = read(page, plain, charge)
+        if page_rot and page_vb and _reads_upright(raw_chars, page_rot):
+            turn_back = _turn_page(page, page_vb, page_rot)
+            if turn_back is not None:
+                unturned, page = page, None
+                try:
+                    del raw_chars
+                    page = pdf[page_idx]
+                    raw_chars, page_vb, page_rot = read(page, None, False)  # its /Rotate is 0 now
+                finally:
+                    turn_back()
+                    unturned.close()
+        _accumulate_type3_extents(raw_chars, type3_ext)
+    except BaseException:
+        if page is not None:
             page.close()
-            raise
-        return page, raw_chars, page_vb, page_rot
+        raise
+    return page, raw_chars, page_vb, page_rot
 
 
 def _reads_upright(raw_chars: list[dict], rotation: int) -> bool:
@@ -180,26 +192,45 @@ def _reads_upright(raw_chars: list[dict], rotation: int) -> bool:
     return turned * 2 > len(raw_chars)
 
 
-def _turn_page(page: Any, view_box: tuple, rotation: int) -> bool:
-    """Turn the content of the loaded document's page by its /Rotate and set that to 0; whether it worked.
+def _turn_page(page: Any, view_box: tuple, rotation: int) -> Optional[Callable[[], None]]:
+    """Turn the content of the loaded document's page by its /Rotate and set that to 0.
 
     The layout stages read upright text only, and a landscape page is commonly a portrait
     one with turned text and a /Rotate. The page has to be loaded again to see the change;
-    the file is not touched.
+    the file is not touched. Returns the function that turns it back, None when it did not
+    work: other pages may share the page's list of content streams, which PDFium edits in
+    place, and the document may be the caller's.
     """
     x0, y0, x1, y1 = view_box
-    turn = {
-        90: (0, -1, 1, 0, -y0, x1),
-        180: (-1, 0, 0, -1, x1, y1),
-        270: (0, 1, -1, 0, y1, -x0),
-    }.get(rotation)
+    turn, back = {
+        90: ((0, -1, 1, 0, -y0, x1), (0, 1, -1, 0, x1, y0)),
+        180: ((-1, 0, 0, -1, x1, y1), (-1, 0, 0, -1, x1, y1)),
+        270: ((0, 1, -1, 0, y1, -x0), (0, -1, 1, 0, x0, y1)),
+    }.get(rotation, (None, None))
     if turn is None or not pdfium_c.FPDFPage_TransFormWithClip(page, pdfium_c.FS_MATRIX(*turn), None):
-        return False
+        return None
+    boxes = [
+        (pdfium_c.FPDFPage_SetMediaBox, _own_box(page, pdfium_c.FPDFPage_GetMediaBox) or view_box),
+        (pdfium_c.FPDFPage_SetCropBox, _own_box(page, pdfium_c.FPDFPage_GetCropBox) or view_box),
+    ]
     width, height = (x1 - x0, y1 - y0) if rotation == 180 else (y1 - y0, x1 - x0)
-    pdfium_c.FPDFPage_SetMediaBox(page, 0, 0, width, height)
-    pdfium_c.FPDFPage_SetCropBox(page, 0, 0, width, height)
+    for set_box, _ in boxes:
+        set_box(page, 0, 0, width, height)
     pdfium_c.FPDFPage_SetRotation(page, 0)
-    return True
+
+    def turn_back() -> None:
+        pdfium_c.FPDFPage_TransFormWithClip(page, pdfium_c.FS_MATRIX(*back), None)
+        for set_box, box in boxes:
+            set_box(page, *box)
+        pdfium_c.FPDFPage_SetRotation(page, rotation // 90)
+
+    return turn_back
+
+
+def _own_box(page: Any, get_box: Any) -> Optional[tuple]:
+    """A box of the page's own (left, bottom, right, top); None when it inherits one or has none."""
+    sides = [ctypes.c_float() for _ in range(4)]
+    return tuple(s.value for s in sides) if get_box(page, *map(ctypes.byref, sides)) else None
 
 
 def _page_pass2(raw_chars: list[dict], page_vb: Any, size_by_font: dict) -> list[dict]:

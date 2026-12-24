@@ -810,11 +810,27 @@ class _Expander:
 
     # -- the model half (worker threads)
 
-    def _ask(self, prompt: str) -> Any:
-        reply = self.llm.complete_text(
-            prompt, model=self.model, usage=self.usage, reasoning_effort=self.reasoning_effort
-        )
-        return parse_json_object(reply)
+    def _ask(self, prompt: str) -> list[Any] | None:
+        """The subsections the model lists; None when it refuses, or replies with anything
+        else (or a list cut short) twice."""
+        try:
+            for _ in range(2):
+                reply = self.llm.complete_text(
+                    prompt,
+                    model=self.model,
+                    usage=self.usage,
+                    reasoning_effort=self.reasoning_effort,
+                )
+                answer = parse_json_object(reply)
+                listed = answer.get("subsections") if answer is not None else None
+                if isinstance(listed, list):
+                    return listed
+                if self.pool.cancelled.is_set():
+                    break
+        except LLMError as err:
+            if err.fatal:
+                raise  # every other prompt would fail the same way
+        return None
 
     def _windows(self, start: int, end: int, per_page: int) -> Iterator[tuple[int, int]]:
         """``start..end`` in runs of pages whose shown text fits the budget together."""
@@ -835,22 +851,18 @@ class _Expander:
             if asked >= MAX_EXPAND_WINDOWS:
                 self._not_read(lo, end)
                 break
-            prompt = _expand_prompt(title, lo, hi, self.pages, per_page)
-            try:
-                answer = self._ask(prompt)
-                if answer is None and not self.pool.cancelled.is_set():
-                    answer = self._ask(prompt)  # a broken reply gets one more try
-            except LLMError as err:
-                if err.fatal:
-                    raise  # every other prompt would fail the same way
-                answer = None  # refused: the other windows still count
-            del prompt
-            if answer is None:
+            listed = self._ask(_expand_prompt(title, lo, hi, self.pages, per_page))
+            if listed is not None:
+                # only pages the model was shown count
+                found.extend(
+                    item
+                    for item in listed[:MAX_PROPOSALS]
+                    if isinstance(item, dict)
+                    and type(item.get("page")) is int
+                    and lo <= item["page"] <= hi
+                )
+            else:
                 self._not_read(lo, hi)
-                continue
-            part = answer.get("subsections")
-            if isinstance(part, list):
-                found.extend(part[:MAX_PROPOSALS])
         return validate_proposals(
             {"subsections": found}, title, start, end, self.pages, limit=len(found)
         )

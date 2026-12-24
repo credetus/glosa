@@ -143,6 +143,12 @@ def test_a_page_blank_up_to_the_cap_was_cut(tmp_path) -> None:
     assert pages == [""] and pages.notes == {1: "truncated"}
 
 
+def test_an_unreadable_page_past_the_cap_is_unreadable_not_cut(tmp_path) -> None:
+    page = _glyphs(20, 700, [9] * 60, 1)
+    pages = _read(_pdf(tmp_path / "a.pdf", [text(72, 700, "Fine"), page], {1: "a", 9: "\0"}), max_page_chars=40)
+    assert pages[1] == "" and pages.notes == {2: "failed"}
+
+
 def test_a_page_whose_plain_read_fails_keeps_the_layout_text(mock_llm, tmp_path, monkeypatch, caplog) -> None:
     path = tmp_path / "a.pdf"
     path.write_bytes(document([normal_page("1 Alpha"), normal_page("2 Beta"), normal_page("3 Gamma")]))

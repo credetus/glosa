@@ -13,6 +13,7 @@ import re
 import signal
 import threading
 import time
+from collections import Counter
 
 import pytest
 
@@ -662,6 +663,44 @@ def test_a_refused_part_of_a_long_section_loses_only_its_headings(mock_llm):
     assert 25 in unread and len(unread) <= 20  # one prompt's pages
     assert 0 < len({p for p in range(1, 41) if f"Clause {p} Terms" not in titles} & unread) < 20
     assert all(f"Clause {p} Terms" in titles for p in range(1, 41) if p not in unread)
+
+
+def test_an_item_from_another_part_of_a_long_section_is_ignored(mock_llm):
+    """A contents list on page 1 names the last clause: later parts keep their headings."""
+
+    def answer(req):
+        found = _all_clauses(req)
+        if "Pages: 1-" in prompt_of(req):
+            listed = json.loads(found["json"]["choices"][0]["message"]["content"])["subsections"]
+            return reply({"subsections": [*listed, {"title": "Clause 60 Terms", "page": 60}]})
+        return found
+
+    pages = _book(60)
+    pages[0] = "Contents\nClause 60 Terms 60\n" + pages[0]
+    trees = []
+    for default in (_all_clauses, answer):
+        mock_llm.default = default
+        trees.append([{"title": "Contract", "start_index": 1, "end_index": 60}])
+        O.optimize_tree(
+            trees[-1], pages, mode="full", llm=make_client(mock_llm), model="m", usage=None
+        )
+    assert trees[0] == trees[1]
+    assert len(list(T.iter_nodes(trees[0]))) == 61
+
+
+@pytest.mark.parametrize(
+    "refusal", [{"error": "I cannot process this content."}, {"subsections": "none"}, []]
+)
+def test_a_reply_without_a_list_of_subsections_is_a_refusal(mock_llm, refusal):
+    mock_llm.default = lambda req: reply(refusal) if "Clause 25 " in prompt_of(req) else _all_clauses(req)
+    tree = [{"title": "Contract", "start_index": 1, "end_index": 40}]
+    unread: set[int] = set()
+    O.optimize_tree(
+        tree, _book(40), mode="full", llm=make_client(mock_llm), model="m", usage=None, unread=unread
+    )
+    assert 25 in unread and len(unread) <= 20
+    refused = Counter(p for r in mock_llm.requests if "Clause 25 " in (p := prompt_of(r)))
+    assert set(refused.values()) == {2}  # asked once more
 
 
 def test_the_prompts_for_one_section_are_capped(mock_llm, monkeypatch):

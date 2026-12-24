@@ -325,7 +325,16 @@ class DocStore:
             finish, in seconds (each attempt also waits up to SQLite's 5 s busy timeout).
     """
 
-    __slots__ = ("_db_path", "_gen", "_init_lock", "_local", "_lock_timeout", "_ready", "_root")
+    __slots__ = (
+        "_db_path",
+        "_gen",
+        "_has_info",
+        "_init_lock",
+        "_local",
+        "_lock_timeout",
+        "_ready",
+        "_root",
+    )
 
     def __init__(self, root: str | os.PathLike[str], *, lock_timeout: float = 30.0) -> None:
         try:
@@ -348,6 +357,7 @@ class DocStore:
         self._init_lock = threading.Lock()
         self._local = threading.local()  # per-thread session state (see session())
         self._ready = False
+        self._has_info = False  # the documents.info column is there, see _info_column
         self._gen = 0  # bumped on every (re)initialization; stale session connections are dropped
 
     def __repr__(self) -> str:
@@ -417,6 +427,8 @@ class DocStore:
         created_at = _utc_now_iso() if created_at is None else _name_arg(created_at, "created_at")
         rows = _PageRows(doc_id, pages)
         with self._write() as conn:
+            if self._info_column(conn) == "NULL":
+                conn.execute("ALTER TABLE documents ADD COLUMN info TEXT")
             final_name = self._unique_name(conn, name)
             conn.execute(
                 f"INSERT INTO documents ({_DOC_COLUMNS}, info) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?)",  # noqa: S608
@@ -475,7 +487,7 @@ class DocStore:
             if conn is None:
                 return None
             row = conn.execute(
-                f"SELECT {_DOC_COLUMNS}, info FROM documents WHERE id = ?",  # noqa: S608
+                f"SELECT {_DOC_COLUMNS}, {self._info_column(conn)} FROM documents WHERE id = ?",  # noqa: S608
                 (doc_id,),
             ).fetchone()
             if row is None:
@@ -996,30 +1008,26 @@ class DocStore:
             app_id = conn.execute("PRAGMA application_id").fetchone()[0]
             if version != SCHEMA_VERSION or app_id != APPLICATION_ID:
                 raise GlosaError(f"{self._db_path} is not a glosa database", code="STORE_ERROR")
-            self._add_info(conn)
+            self._has_info = False  # looked up when needed
             self._enable_wal(conn)
         except sqlite3.Error as exc:
             raise self._error(exc) from exc
         finally:
             conn.close()
 
-    def _add_info(self, conn: sqlite3.Connection) -> None:
-        """Give a library created by glosa 0.2.0 the ``documents.info`` column.
+    def _info_column(self, conn: sqlite3.Connection) -> str:
+        """``info``, or NULL while the library, created by glosa 0.2.0, lacks that column.
 
-        The schema version stays 1: the column is nullable and 0.2.0 names every
-        column it reads or writes, so both versions can use the same library.
+        The next document stored adds it; reading never writes. The schema version stays
+        1: the column is nullable and 0.2.0 names every column it reads or writes, so both
+        versions can use the same library.
         """
-        query = "SELECT 1 FROM pragma_table_info('documents') WHERE name = 'info'"
-        if conn.execute(query).fetchone():
-            return
-        self._begin_immediate(conn)
-        try:
-            if not conn.execute(query).fetchone():  # another process may have added it
-                conn.execute("ALTER TABLE documents ADD COLUMN info TEXT")
-            conn.execute("COMMIT")
-        except BaseException:
-            _rollback(conn)
-            raise
+        if not self._has_info:
+            query = "SELECT 1 FROM pragma_table_info('documents') WHERE name = 'info'"
+            if not conn.execute(query).fetchone():
+                return "NULL"
+            self._has_info = not conn.in_transaction  # not while it could be rolled back
+        return "info"
 
     def _unclaimed(self, conn: sqlite3.Connection) -> bool:
         """True if the database is still empty (``user_version`` 0, no schema objects).

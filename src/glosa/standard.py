@@ -74,6 +74,7 @@ from .tree import (
     MAX_DEPTH,
     check_page_bounds,
     cover_subtree_ranges,
+    join_texts,
     structure_for_output,
     write_node_id,
 )
@@ -104,8 +105,8 @@ Node = dict[str, Any]
 GROUP_TOKENS = 20_000  # tagged page text per generation / fill prompt
 WINDOW_TOKENS = 20_000  # page text per locate / fix / index-extraction prompt
 MAX_WINDOWS = 8  # windows of pages searched for one entry, one prompt each
-MAX_EXTRA_WINDOWS = 64  # and searched beyond every entry's first, per run
-MAX_REFUSED_SPLITS = 16  # refused page groups asked again in halves, per run
+MAX_EXTRA_WINDOWS = 64  # and beyond every entry's first, shared out among those searched together
+MAX_REFUSED_SPLITS = 16  # refused page groups asked again in halves, per range of pages
 PAGE_PROMPT_CHARS = 40_000  # a page's text in any prompt is cut here
 TOC_MAX_CHARS = 100_000  # joined TOC page text sent to the model
 TOC_JSON_MAX_CHARS = 400_000  # accumulated TOC JSON across continuation rounds
@@ -631,8 +632,12 @@ def _reply_items(text: str) -> list[dict[str, Any]]:
 
 
 def _is_list_reply(text: str) -> bool:
-    """Whether a reply holds a JSON list (``[]`` too) or object, and not only prose."""
-    return isinstance(parse_json(text), (list, dict)) if text else False
+    """Whether a reply holds a list of entries (``[]`` too), and not only prose, an error
+    object or numbers in brackets."""
+    value = parse_json(text) if text else None
+    if isinstance(value, dict):
+        value = _inner_list(value)
+    return isinstance(value, list) and (not value or any(isinstance(v, dict) for v in value))
 
 
 def _structure_code(value: Any) -> str | None:
@@ -824,10 +829,33 @@ class _Verdict:
 class _ProcessingFailed(Exception):
     """Every mode of the cascade failed verification."""
 
-    def __init__(self, items: list[Node] | None, verdict: _Verdict) -> None:
+    def __init__(
+        self, items: list[Node] | None, verdict: _Verdict, refused: set[int]
+    ) -> None:
         super().__init__("processing failed")
         self.items = items
         self.verdict = verdict
+        self.refused = refused  # pages the model gave no headings for
+
+
+def _in_page_order(found: Sequence[tuple[int, int, int]]) -> dict[int, int]:
+    """Entry -> new page for the most entries whose new pages are in order, and among equal
+    choices the one that moves them least. ``found``: (entry, new page, pages moved), by entry."""
+    chains: list[tuple[int, int, tuple[tuple[int, int], ...]]] = []
+    for entry, page, moved in found:
+        size, total, chain = max(
+            (c for c in chains if c[2][-1][1] <= page),
+            key=lambda c: (c[0], -c[1]),
+            default=(0, 0, ()),
+        )
+        chains.append((size + 1, total + moved, (*chain, (entry, page))))
+    return dict(max(chains, key=lambda c: (c[0], -c[1]))[2]) if chains else {}
+
+
+def _windows_each(entries: int) -> int:
+    """How many windows each of ``entries`` searched at the same time may have. A fixed share,
+    so that the result does not depend on which reply comes first."""
+    return 1 + min(MAX_WINDOWS - 1, MAX_EXTRA_WINDOWS // entries)
 
 
 class _Run:
@@ -864,9 +892,9 @@ class _Run:
         self.error: BaseException | None = None
         self._lock = threading.Lock()
         self._toc_cache: dict[str, list[Node] | None] = {}
-        self.unread: set[int] = set()  # pages the model gave no headings for (see _no_toc)
-        self._refused = 0
-        self._extra_windows = MAX_EXTRA_WINDOWS
+        self.unread: set[int] = set()  # pages whose headings may be missing from the tree
+        # Per split range: its first and last page, and those of its pages that are unread.
+        self._splits: list[tuple[int, int, set[int]]] = []
 
     def close(self, exc: BaseException | None = None) -> None:
         """Stop the run's pool: queued work is dropped and, after a failure, the calls in
@@ -977,16 +1005,14 @@ class _Run:
         end = bisect.bisect_right(self.cum, self.cum[lo - 1] + budget, lo, hi + 1) - 1
         return max(lo, min(hi, end))
 
-    def _next_window(self, lo: int, hi: int, asked: int) -> tuple[int, int] | None:
-        """The window after the one that ended before page ``lo``, while an entry (searched
-        in ``asked`` windows so far) and the run may have another."""
-        if lo > hi or asked >= MAX_WINDOWS:
-            return None
-        with self._lock:
-            if self._extra_windows <= 0:
-                return None
-            self._extra_windows -= 1
-        return lo, self._window_end(lo, hi)
+    def _search(self, lo: int, hi: int, windows: int) -> Iterator[tuple[int, int]]:
+        """Pages ``lo..hi`` as at most ``windows`` windows, one after the other."""
+        while lo <= hi and windows > 0:
+            if self.cancel.is_set():
+                raise CallCancelled
+            end = self._window_end(lo, hi)
+            yield lo, end
+            lo, windows = end + 1, windows - 1
 
     def _groups(self, lo: int, hi: int) -> Iterator[tuple[int, int]]:
         return page_groups(self.cum, lo, hi, GROUP_TOKENS)
@@ -1010,8 +1036,8 @@ class _Run:
                 parts.append(text[: TOC_MAX_CHARS - size])
                 break
             parts.append(text)
-            size += len(text)
-        return _dots_to_colon("".join(parts))
+            size += len(text) + 1
+        return _dots_to_colon(join_texts(parts))
 
     def check_toc(self) -> tuple[str | None, list[int], bool]:
         """(TOC text, its 0-based pages, whether it carries page numbers)."""
@@ -1164,13 +1190,8 @@ class _Run:
                 item["physical_index"] = None
         return found
 
-    def _locate_one(self, item: Node, lo: int, hi: int) -> int | None:
-        window: tuple[int, int] | None = (lo, self._window_end(lo, hi))
-        asked = 0
-        while window is not None:
-            if self.cancel.is_set():
-                raise CallCancelled
-            a, b = window
+    def _locate_one(self, item: Node, lo: int, hi: int, windows: int) -> int | None:
+        for a, b in self._search(lo, hi, windows):
             prompt = _FILL.format(doc=self._frame_pages(a, b), structure=_frame(_dumps(item)))
             try:
                 reply, _ = self._ask(prompt)
@@ -1183,8 +1204,6 @@ class _Run:
             idx = found[0]["physical_index"] if found else None
             if idx is not None and a <= idx <= b:
                 return idx
-            asked += 1
-            window = self._next_window(b + 1, hi, asked)
         return None
 
     def _locate_missing(self, entries: list[Node]) -> None:
@@ -1216,7 +1235,12 @@ class _Run:
         results = self._map(
             self._locate_one,
             [
-                ({"structure": entries[i]["structure"], "title": entries[i]["title"]}, lo, hi)
+                (
+                    {"structure": entries[i]["structure"], "title": entries[i]["title"]},
+                    lo,
+                    hi,
+                    _windows_each(len(jobs)),
+                )
                 for i, lo, hi in jobs
             ],
         )
@@ -1351,15 +1375,16 @@ class _Run:
             return None
         return found, truncated
 
-    def _no_toc(self, lo: int, hi: int) -> list[Node]:
-        """Flat entries for pages ``lo..hi``, group by group. A refused group is asked again in
-        halves; the pages that stay refused go to :attr:`unread`."""
+    def _no_toc(self, lo: int, hi: int) -> tuple[list[Node], set[int]]:
+        """Flat entries for pages ``lo..hi``, group by group, and the pages the model refused.
+        A refused group is asked again in halves."""
         items: list[Node] = []
         read: set[int] = set()
         refused: set[int] = set()
         seen: set[tuple[Any, ...]] = set()
         groups = self._groups(lo, hi)
         halves: list[tuple[int, int]] = []  # a group cut short is asked again in halves
+        splits = 0
         while len(items) < MAX_ITEMS:
             if halves:
                 glo, ghi = halves.pop()
@@ -1369,11 +1394,11 @@ class _Run:
                     break
                 glo, ghi = group
             result = self._call(self._generate, glo, ghi, items)
+            if result == ([], True) and ghi == glo:
+                result = None  # one page, and nothing usable
             if result is None:
-                with self._lock:
-                    again = ghi > glo and self._refused < MAX_REFUSED_SPLITS
-                    self._refused += again
-                if again:
+                if ghi > glo and splits < MAX_REFUSED_SPLITS:
+                    splits += 1
                     mid = (glo + ghi) // 2
                     halves.append((mid + 1, ghi))
                     halves.append((glo, mid))
@@ -1396,10 +1421,7 @@ class _Run:
                     continue  # repeated from the overlap page
                 seen.add(key)
                 items.append(item)
-        with self._lock:
-            self.unread -= read
-            self.unread |= refused - read
-        return items[:MAX_ITEMS]
+        return items[:MAX_ITEMS], refused - read
 
     # ----------------------------------------------------------------- verification and fixes
 
@@ -1451,15 +1473,13 @@ class _Run:
         )
         return _Verdict(accuracy, incorrect, correct, True)
 
-    def _fix_one(self, title: str, lo: int, hi: int) -> tuple[int | None, bool] | None:
-        """(new index, verified) for a wrongly placed entry; None when a call failed."""
-        result: tuple[int | None, bool] = None, False
-        window = (lo, self._window_end(lo, hi)) if lo <= hi else None
-        asked = 0
-        while window is not None:
-            if self.cancel.is_set():
-                raise CallCancelled
-            a, b = window
+    def _fix_one(
+        self, title: str, lo: int, hi: int, windows: int
+    ) -> tuple[int | None, bool, bool] | None:
+        """(new index, verified, found past the first window) for a wrongly placed entry;
+        None when a call failed."""
+        result: tuple[int | None, bool, bool] = None, False, False
+        for a, b in self._search(lo, hi, windows):
             answer = self._ask_dict(
                 _FIX.format(title=_neutralize(title), doc=self._frame_pages(a, b))
             )
@@ -1470,11 +1490,9 @@ class _Run:
                 verified = self._check_title(title, idx)
                 if verified is None:
                     return None
-                result = idx, verified
+                result = idx, verified, a > lo
                 if verified:
                     break
-            asked += 1
-            window = self._next_window(b + 1, hi, asked)
         return result
 
     def _fix(self, items: list[Node], incorrect: list[int], lo: int, hi: int) -> None:
@@ -1499,16 +1517,49 @@ class _Run:
                 if i not in excluded and items[i].get("physical_index") is not None:
                     last = items[i]["physical_index"]
             jobs = [(i, max(lo, prev[i]), min(hi, nxt[i])) for i in bad]
-            results = self._map(self._fix_one, [(items[i]["title"], a, b) for i, a, b in jobs])
+            windows = _windows_each(len(jobs))
+            results = self._map(
+                self._fix_one, [(items[i]["title"], a, b, windows) for i, a, b in jobs]
+            )
             bad = []
+            unsure = set(excluded)  # entries whose index says nothing about their neighbours'
+            further: list[tuple[int, int, int]] = []
             for (i, _, _), result in zip(jobs, results):
                 if result is None:
                     continue  # the call failed: the entry keeps its index
-                idx, ok = result
-                if ok:
+                idx, ok, past_first = result
+                if not ok or idx is None:
+                    bad.append(i)
+                elif past_first:
+                    further.append((i, idx, abs(idx - items[i]["physical_index"])))
+                else:
                     items[i]["physical_index"] = idx
+                    unsure.discard(i)
+            # That far from where the entry should be, the title may only be mentioned: the
+            # page has to fit in between those of the entries around it, and the new pages have
+            # to fit together.
+            fitting = []
+            for i, idx, moved in further:
+                before, after = (
+                    next(
+                        (
+                            items[k]["physical_index"]
+                            for k in side
+                            if k not in unsure and items[k].get("physical_index") is not None
+                        ),
+                        idx,
+                    )
+                    for side in (range(i - 1, -1, -1), range(i + 1, count))
+                )
+                if before <= idx <= after:
+                    fitting.append((i, idx, moved))
+            accepted = _in_page_order(fitting)
+            for i, _, _ in further:
+                if i in accepted:
+                    items[i]["physical_index"] = accepted[i]
                 else:
                     bad.append(i)
+            bad.sort()
         log.debug("standard: %d entries still unverified after the fixes", len(bad))
 
     # ----------------------------------------------------------------- the cascade
@@ -1520,13 +1571,15 @@ class _Run:
         hi: int,
         toc: str | None = None,
         toc_pages: Sequence[int] = (),
-    ) -> list[Node]:
-        """Flat entries for pages ``lo..hi`` from ``mode``, verified, else the next mode.
+    ) -> tuple[list[Node], set[int]]:
+        """Flat entries for pages ``lo..hi`` from ``mode``, verified, else the next mode; and
+        the pages the model refused.
 
         Raises :class:`_ProcessingFailed` when the no-TOC mode fails too.
         """
         while True:
             items: list[Node] | None = None
+            refused: set[int] = set()
             verdict = _Verdict()
             try:
                 if mode == _WITH_PAGES:
@@ -1534,7 +1587,7 @@ class _Run:
                 elif mode == _NO_PAGES:
                     items = self._no_page_numbers(toc or "", lo, hi)
                 else:
-                    items = self._no_toc(lo, hi)
+                    items, refused = self._no_toc(lo, hi)
             except _StepFailed as why:
                 log.debug("standard: %s failed: %s", mode, why)
             if items is not None:
@@ -1542,22 +1595,23 @@ class _Run:
                 for it in items:
                     if not lo <= it["physical_index"] <= hi:
                         it["physical_index"] = None
-                verdict = self._verify(items, lo, hi)
+                last_read = next((p for p in range(hi, lo, -1) if p not in refused), lo)
+                verdict = self._verify(items, lo, last_read)
             log.debug(
                 "standard: %s over pages %d-%d, accuracy %.2f", mode, lo, hi, verdict.accuracy
             )
             if items is not None:
                 if verdict.accuracy == 1.0 and not verdict.incorrect:
-                    return items
+                    return items, refused
                 if verdict.accuracy > ACCURACY_THRESHOLD and verdict.incorrect:
                     self._fix(items, verdict.incorrect, lo, hi)
-                    return items
+                    return items, refused
             if mode == _WITH_PAGES:
                 mode = _NO_PAGES
             elif mode == _NO_PAGES:
                 mode = _NO_TOC
             else:
-                raise _ProcessingFailed(items, verdict)
+                raise _ProcessingFailed(items, verdict, refused)
 
     def _salvage(self, failed: _ProcessingFailed) -> list[Node]:
         """The entries of a failed top-level run that passed the title check."""
@@ -1593,11 +1647,11 @@ class _Run:
         toc, toc_pages, has_numbers = self.check_toc()
         try:
             if toc and toc.strip() and has_numbers:
-                items = self.meta(_WITH_PAGES, 1, self.n, toc, toc_pages)
+                items, refused = self.meta(_WITH_PAGES, 1, self.n, toc, toc_pages)
             else:
-                items = self.meta(_NO_TOC, 1, self.n)
+                items, refused = self.meta(_NO_TOC, 1, self.n)
         except _ProcessingFailed as failed:
-            items = self._salvage(failed)
+            items, refused = self._salvage(failed), failed.refused
             log.warning(
                 "standard: no structure passed verification; keeping %d verified entries",
                 len(items),
@@ -1612,21 +1666,33 @@ class _Run:
         self._appear_start(items[1:])  # the first entry's answer is never used
         tree = add_intro_nodes(post_processing(items, self.n))
         self._split_large(tree)
+        self.unread.update(refused)
+        # The widest first: a split inside a split, and the later of two that share a page, wins.
+        for start, end, unread in sorted(self._splits, key=lambda s: (s[0] - s[1], s[0])):
+            self.unread.difference_update(range(start, end + 1))
+            self.unread.update(unread)
         # a split leaf is now a parent that may open before its first child
         return add_intro_nodes(tree)
 
     def _split_node(self, node: Node) -> None:
         """Re-index a large leaf over its own pages; it stays a leaf when that fails."""
         start, end = node["start_index"], node["end_index"]
-        try:
-            items = self.meta(_NO_TOC, start, end)
-        except _ProcessingFailed:
-            log.debug("standard: pages %d-%d could not be split; kept as one node", start, end)
-            return
-        valid = [it for it in items if it.get("physical_index") is not None]
         title = " ".join(str(node.get("title") or "").split())
         # an intro node's pages open with its parent's heading
-        if valid and valid[0]["title"] in (title, title.removesuffix(INTRO_SUFFIX)):
+        own = (title, title.removesuffix(INTRO_SUFFIX))
+        try:
+            items, unread = self.meta(_NO_TOC, start, end)
+        except _ProcessingFailed as failed:
+            log.debug("standard: pages %d-%d could not be split; kept as one node", start, end)
+            # Headings other than the node's own were found, and are given up here.
+            given_up = any(item["title"] not in own for item in failed.items or ())
+            self._splits.append(
+                (start, end, set(range(start, end + 1)) if given_up else failed.refused)
+            )
+            return
+        self._splits.append((start, end, unread))
+        valid = [it for it in items if it.get("physical_index") is not None]
+        if valid and valid[0]["title"] in own:
             valid = valid[1:]
         if not valid:
             return

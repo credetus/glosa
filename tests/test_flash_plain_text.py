@@ -271,6 +271,73 @@ def test_turned_pages_give_the_same_outline_and_layout(tmp_path, rotation) -> No
     assert b["structure"] == a["structure"] and b["page_texts"] == a["page_texts"]
 
 
+def _spreads(rotation: int, *, shared: bool) -> bytes:
+    """Three streams that each draw two chapters side by side, turned; every page shows one
+    half. ``shared``: both pages of a stream name the same /Contents array."""
+    from test_flash_security import build_pdf, stream, text
+
+    matrix = {90: "0 1 -1 0 792 0", 180: "-1 0 0 -1 1224 792", 270: "0 -1 1 0 0 1224"}[rotation]
+    halves = {
+        90: ("0 0 792 612", "0 612 792 1224"),
+        180: ("612 0 1224 792", "0 0 612 792"),
+        270: ("0 612 792 1224", "0 0 792 612"),
+    }[rotation]
+    media = "0 0 1224 792" if rotation == 180 else "0 0 792 1224"
+    chapters = [
+        text(72, 720, f"{i} {name}", 18)
+        + b"".join(text(72, 690 - 14 * k, f"Line {k} about {name.lower()}, the words of a page.", 10) for k in range(30))
+        for i, name in enumerate(["Introduction", "Methods", "Data", "Results", "Discussion", "Conclusion"], 1)
+    ]
+    kids = " ".join(f"{10 + i} 0 R" for i in range(6))
+    objs = {
+        1: b"<< /Type /Catalog /Pages 2 0 R >>",
+        2: f"<< /Type /Pages /Kids [{kids}] /Count 6 >>".encode(),
+        3: b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    }
+    for i in range(6):
+        k = i // 2
+        contents = f"{200 + k} 0 R" if shared else f"[{100 + k} 0 R]"
+        objs[10 + i] = (
+            f"<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 3 0 R >> >> /MediaBox [{media}] "
+            f"/CropBox [{halves[i % 2]}] /Rotate {rotation} /Contents {contents} >>"
+        ).encode()
+    for k in range(3):
+        drawn = b" Q q 1 0 0 1 612 0 cm ".join(chapters[2 * k : 2 * k + 2])
+        objs[100 + k] = stream(f"q {matrix} cm q ".encode() + drawn + b" Q Q")
+        objs[200 + k] = f"[{100 + k} 0 R]".encode()
+    return build_pdf(objs)
+
+
+@pytest.mark.parametrize("rotation", [90, 180, 270])
+def test_turning_a_page_leaves_the_others_and_the_document_alone(rotation) -> None:
+    import pypdfium2
+
+    from glosa.flash import extract_toc
+    from glosa.pdf import PDFIUM_LOCK, plain_page_texts
+
+    def boxes(pdf) -> list[tuple]:
+        found = []
+        for page in pdf:
+            found.append((page.get_rotation(), page.get_mediabox(), page.get_cropbox()))
+            page.close()
+        return found
+
+    with PDFIUM_LOCK:
+        results = [extract_toc(pypdfium2.PdfDocument(_chapters()), close_document=True)]  # upright
+    for shared in (True, False):
+        with PDFIUM_LOCK:
+            pdf = pypdfium2.PdfDocument(_spreads(rotation, shared=shared))
+            plain, drawn = list(plain_page_texts(pdf)), boxes(pdf)
+            for _ in range(2):  # and a second look at an open document finds the same
+                results.append(extract_toc(pdf, with_plain_texts=True))
+                assert list(results[-1]["plain_texts"]) == plain == list(plain_page_texts(pdf))
+                assert boxes(pdf) == drawn
+            pdf.close()
+    assert len(results[0]["structure"]) >= 5
+    assert all(r["structure"] == results[0]["structure"] for r in results)
+    assert all(r["page_texts"] == results[0]["page_texts"] for r in results)
+
+
 def test_a_page_turned_on_its_side_is_read_as_drawn(tmp_path) -> None:
     """A /Rotate with text that is not turned to match: the text reads sideways, and the layout keeps it."""
     from glosa.flash import extract_toc
