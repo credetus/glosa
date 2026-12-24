@@ -18,6 +18,26 @@ __all__ = [
 ]
 
 
+# Top-level modules that define the exceptions glosa's own work can raise. ctypes is left
+# out on purpose: when a signal handler raises while ctypes converts an argument, ctypes
+# puts its own ArgumentError in the place of that exception.
+_OWN_MODULES = frozenset({"builtins", "glosa", "pypdfium2", "sqlite3", "struct"})
+
+
+def is_foreign(exc: BaseException) -> bool:
+    """Whether ``exc`` is the caller's rather than a failure of glosa's own work.
+
+    A time limit such as Celery's ``SoftTimeLimitExceeded`` is an ordinary exception
+    that a signal handler raises between any two instructions of glosa. A handler that
+    contains "any error" (a damaged page, a failing tool) must raise it again, or the
+    limit is lost: ``if is_foreign(exc): raise`` comes first in each of them. A
+    ``TimeoutError`` counts as foreign too: signal handlers raise it, glosa never does.
+    """
+    if type(exc) is Exception:  # `raise Exception("time is up")` in a handler; no library raises the bare class
+        return True
+    return isinstance(exc, TimeoutError) or type(exc).__module__.partition(".")[0] not in _OWN_MODULES
+
+
 class GlosaError(Exception):
     """Base class for every glosa error.
 

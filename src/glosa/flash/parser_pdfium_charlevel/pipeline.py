@@ -20,6 +20,7 @@ import math
 import struct
 from typing import Any, Optional
 
+from ...errors import is_foreign
 from .._guard import page_failed
 from .._limits import ParseBudgetExceeded
 from ..data import normalized_unicodes
@@ -72,7 +73,9 @@ def _page_bbox(page: Any) -> tuple[float, ...] | None:
     """PDFium's inherited page box (``FPDF_GetPageBoundingBox``: the CropBox clamped to the MediaBox, both inherited through /Parent), snapped to the written decimals; None if PDFium fails."""
     try:
         return tuple(_f32_shortest(float(value)) for value in page.get_bbox())
-    except Exception:
+    except Exception as exc:
+        if is_foreign(exc):
+            raise
         return None
 
 
@@ -84,11 +87,15 @@ def _page_meta(page: Any) -> tuple[Any, int]:
         # MediaBox/CropBox getters, then US Letter.
         box = _page_bbox(page)
         page_vb = _page_view_rect(page, box, box)  # (x0, y0, x1, y1) page space
-    except Exception:
+    except Exception as exc:
+        if is_foreign(exc):
+            raise
         page_vb = None                      # no box -> off-page test disabled
     try:
         page_rot = int(page.get_rotation())  # PDFium /Rotate (0/90/180/270)
-    except Exception:
+    except Exception as exc:
+        if is_foreign(exc):
+            raise
         page_rot = 0
     return page_vb, page_rot
 
@@ -97,15 +104,18 @@ def _safe_page_meta(pdf: Any, page_idx: int) -> tuple[Any, int]:
     """``_page_meta`` of a page whose parse failed, reopened on its own; ``(None, 0)`` if even that fails."""
     try:
         page = pdf[page_idx]
-    except Exception:
+    except Exception as exc:
+        if is_foreign(exc):
+            raise
         return None, 0
     try:
         return _page_meta(page)
     finally:
         try:
             page.close()
-        except Exception:
-            pass
+        except Exception as exc:
+            if is_foreign(exc):
+                raise
 
 
 def _page_pass1(
@@ -271,6 +281,8 @@ def parse_charlevel_meta(
             except ParseBudgetExceeded:
                 raise
             except Exception as exc:
+                if is_foreign(exc):
+                    raise
                 page_failed(page_idx + 1, "parsing", exc)
                 page_meta[page_idx] = _safe_page_meta(pdf, page_idx)
                 continue
@@ -283,6 +295,8 @@ def parse_charlevel_meta(
             except ParseBudgetExceeded:
                 raise
             except Exception as exc:
+                if is_foreign(exc):
+                    raise
                 page_failed(page_idx + 1, "text merging", exc)
             finally:
                 page.close()
@@ -299,6 +313,8 @@ def parse_charlevel_meta(
                 except ParseBudgetExceeded:
                     raise
                 except Exception as exc:
+                    if is_foreign(exc):
+                        raise
                     page_failed(page_idx + 1, "parsing", exc)
                     continue
                 try:
@@ -306,6 +322,8 @@ def parse_charlevel_meta(
                 except ParseBudgetExceeded:
                     raise
                 except Exception as exc:
+                    if is_foreign(exc):
+                        raise
                     page_failed(page_idx + 1, "text merging", exc)
                 finally:
                     page.close()
@@ -314,8 +332,9 @@ def parse_charlevel_meta(
         for page in held.values():
             try:
                 page.close()
-            except Exception:
-                pass
+            except Exception as exc:
+                if is_foreign(exc):
+                    raise
     return out, page_meta
 
 

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, Optional
 
+from ..errors import is_foreign
 from ._guard import page_failed, stage_failed
 from .blocks import BlockClusterContext, cluster_lines_into_blocks
 from .model import Rect, Span
@@ -49,7 +50,9 @@ def _empty_page_view(index: int, meta: tuple[Any, int]) -> PageView:
     """The page laid out without any text; with the US Letter box if even its own box fails."""
     try:
         return _page_view(index, [], meta)
-    except Exception:
+    except Exception as exc:
+        if is_foreign(exc):
+            raise
         return _page_view(index, [], (None, 0))
 
 
@@ -88,6 +91,8 @@ def build_pages(
         try:
             page = _page_view(index, spans, page_meta[index])
         except Exception as exc:
+            if is_foreign(exc):
+                raise
             page_failed(index + 1, "line layout", exc)
             page = _empty_page_view(index, page_meta[index])
         parsed[index] = []
@@ -97,6 +102,8 @@ def build_pages(
     try:
         doc_stats = compute_doc_stats(pages)
     except Exception as exc:
+        if is_foreign(exc):
+            raise
         stage_failed("document statistics", exc, "neutral statistics are used")
         doc_stats = compute_doc_stats([])
     for page in pages:
@@ -107,6 +114,8 @@ def build_pages(
         try:
             _cluster(page, doc_stats)
         except Exception as exc:
+            if is_foreign(exc):
+                raise
             page_failed(page.page_index, "block layout", exc)
             page.blocks = []
             assign_reading_order(page, page.blocks)

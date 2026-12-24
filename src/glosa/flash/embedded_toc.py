@@ -55,6 +55,7 @@ import re
 from collections import Counter
 from typing import Any, Optional
 
+from ..errors import is_foreign
 from ._guard import stage_failed
 from ._limits import cap_title
 
@@ -160,6 +161,8 @@ def read_bookmarks(
             )
         return entries
     except Exception as exc:
+        if is_foreign(exc):
+            raise
         stage_failed("bookmark reading", exc, "the bookmarks are ignored")
         return []
 

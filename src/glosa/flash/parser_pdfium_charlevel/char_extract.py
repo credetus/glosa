@@ -8,6 +8,7 @@ from math import isfinite
 
 import pypdfium2.raw as pdfium_c
 
+from ...errors import is_foreign
 from .._limits import BUDGET_CHECK_MASK
 from .geometry import (
     _build_obj_index,
@@ -376,7 +377,9 @@ def _page_view_rect(page, med_raw=None, crop_raw=None) -> tuple[float, float, fl
     if med is None:
         try:
             med = norm(tuple(page.get_mediabox()))
-        except Exception:
+        except Exception as exc:
+            if is_foreign(exc):
+                raise
             med = None
     if med is None:
         med = (0.0, 0.0, 612.0, 792.0)
@@ -384,7 +387,9 @@ def _page_view_rect(page, med_raw=None, crop_raw=None) -> tuple[float, float, fl
     if crop is None:
         try:
             crop = norm(tuple(page.get_cropbox()))
-        except Exception:
+        except Exception as exc:
+            if is_foreign(exc):
+                raise
             crop = None
     if crop is None or crop == med:
         return med

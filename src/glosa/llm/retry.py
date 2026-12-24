@@ -96,7 +96,7 @@ def _header(headers: Any, name: str) -> str | None:
         return None
     try:
         value = headers.get(name)
-    except Exception:  # foreign mapping types
+    except (AttributeError, LookupError, TypeError, ValueError):  # foreign mapping types
         value = None
     if value is None and isinstance(headers, Mapping):
         lname = name.lower()

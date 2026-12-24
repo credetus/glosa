@@ -32,7 +32,7 @@ from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import nullcontext
 from typing import TYPE_CHECKING, Any, NamedTuple
 
-from .errors import ConfigError, InvalidInputError, NotFoundError
+from .errors import ConfigError, InvalidInputError, NotFoundError, is_foreign
 from .llm.json import loads_bounded
 from .text import scrub_surrogates
 
@@ -998,6 +998,8 @@ class ToolRunner:
             payload, is_error = self._dispatch(name, arguments)
             return _dumps(payload), is_error
         except Exception as exc:  # a tool call must never raise into the agent loop
+            if is_foreign(exc):
+                raise
             safe = name if isinstance(name, str) and name in self._names else "tool"
             _log_internal(safe, exc)
             payload, is_error = _internal_error(safe)
@@ -1470,6 +1472,8 @@ class ToolRunner:
             try:
                 deleted = self._store.delete_document(doc["id"])
             except Exception as exc:  # keep the results of the deletions already done
+                if is_foreign(exc):
+                    raise
                 _log_internal("remove_document", exc)
                 results.append(
                     {"doc_name": doc_name, "status": "failed", "error": "Deletion failed"}

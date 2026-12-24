@@ -35,6 +35,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, Optional
 
+from ..errors import is_foreign
 from ._guard import page_failed, stage_failed
 from ._limits import ParseBudgetExceeded, cap_title
 from .classification import (
@@ -161,6 +162,8 @@ def extract_toc(
                 structure, bookmarks, n_pages, page_texts=page_texts
             )
         except Exception as exc:
+            if is_foreign(exc):
+                raise
             stage_failed("bookmark merge", exc, "the detected outline is kept")
             result["structure"], result["toc_source"] = detected, "detected"
         check()
@@ -189,6 +192,8 @@ def _detect(
     except ParseBudgetExceeded:
         raise
     except Exception as exc:
+        if is_foreign(exc):
+            raise
         stage_failed("outline detection", exc, "no outline is returned")
         doc_title, structure, has_abstract_or_references = None, [], False
 
@@ -202,6 +207,8 @@ def _detect(
         try:
             text = "\n".join([block_text(block) for block in blocks])
         except Exception as exc:
+            if is_foreign(exc):
+                raise
             page_failed(page.page_index, "text output", exc)
             text = ""
         for block in blocks:

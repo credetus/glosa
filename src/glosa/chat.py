@@ -38,7 +38,7 @@ from collections.abc import Generator, Iterator, Mapping
 from typing import TYPE_CHECKING, Any, Protocol
 
 from .config import RESERVED_BODY_KEYS
-from .errors import ConfigError, GlosaError, InvalidInputError, LLMError
+from .errors import ConfigError, GlosaError, InvalidInputError, LLMError, is_foreign
 from .llm.json import loads_bounded
 from .llm.usage import Usage
 from .text import clip
@@ -721,6 +721,8 @@ class _Run:
         try:
             output = self.runner.call(name, arguments)
         except Exception as exc:  # the runner should never raise; keep the loop alive
+            if is_foreign(exc):
+                raise
             log.warning(
                 "tool %s raised %s; the model gets an error result",
                 clip(repr(name), 60),
