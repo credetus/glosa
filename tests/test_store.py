@@ -27,6 +27,7 @@ from glosa.errors import ConfigError, GlosaError, InvalidInputError
 from glosa.store import (
     APPLICATION_ID,
     DOC_ID_RE,
+    INFO_KEYS,
     MAX_LIST_LIMIT,
     DocStore,
     new_doc_id,
@@ -259,6 +260,7 @@ def test_crud_round_trip(store_dir: Path) -> None:
         "mode",
         "toc_source",
         "metadata",
+        *INFO_KEYS,
     }
     assert doc["id"] == doc_id
     assert doc["name"] == "doc.pdf"
@@ -279,7 +281,7 @@ def test_crud_round_trip(store_dir: Path) -> None:
     assert s.find_id_by_name("nope.pdf") is None
     assert s.names_like() == ["doc.pdf"]
     docs, total = s.list_documents()
-    assert total == 1 and docs == [doc]
+    assert total == 1 and docs == [{k: v for k, v in doc.items() if k not in INFO_KEYS}]
 
     assert s.delete_document(doc_id) is True
     assert s.get_document(doc_id) is None

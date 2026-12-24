@@ -23,6 +23,7 @@ from conftest import find_corpus_pdf
 from glosa import GlosaClient
 from glosa.errors import ConfigError, GlosaError, InvalidInputError, NotFoundError
 from glosa.pdf import PDFIUM_LOCK, open_pdf, plain_page_texts
+from glosa.store import INFO_KEYS
 from glosa.tree import iter_nodes, iter_with_depth
 from mock_llm import MockLLM, chat_response, plausible_reply, sse_chunks
 
@@ -95,13 +96,14 @@ def _tool_names(req: dict[str, Any]) -> list[str]:
 
 
 def test_submit_flash_stores_the_plain_page_texts(client: GlosaClient, v3: dict) -> None:
-    assert set(v3) == {"doc_id", "name", "usage"}
+    assert set(v3) == {"doc_id", "name", "usage", *INFO_KEYS}
     assert v3["name"] == "deepseek-v3.pdf"
     assert v3["doc_id"].startswith("gl-") and len(v3["doc_id"]) == 35
     assert v3["usage"]["total_tokens"] > 0 and "prompt_tokens_details" in v3["usage"]
     doc = client.get_document(v3["doc_id"])
     assert set(doc) == {
         "id", "name", "description", "created_at", "page_count", "mode", "toc_source", "metadata",
+        *INFO_KEYS,
     }
     assert doc["mode"] == "flash" and doc["toc_source"] == "bookmarks" and doc["page_count"] == 53
     assert doc["metadata"] == {"title": "DeepSeek-V3", "year": 2024}

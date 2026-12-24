@@ -19,9 +19,10 @@ import logging
 import math
 import os
 import warnings
-from collections.abc import MutableSequence
+from collections.abc import Mapping, MutableSequence, Sequence
 from typing import TYPE_CHECKING, Any
 
+from ._version import __version__
 from .config import IndexConfig, Limits
 from .errors import (
     ConfigError,
@@ -158,6 +159,35 @@ def _clean_pages(texts: MutableSequence[str], limits: Limits) -> None:
         texts[i] = scrub_surrogates(text[:cap])
 
 
+def _page_report(texts: Sequence[str], notes: Mapping[int, str]) -> dict[str, list[int]]:
+    """The 1-based pages stored without text, or cut (``notes`` as in PlainPages)."""
+    empty = [i for i, text in enumerate(texts, 1) if not text.strip()]
+    return {
+        "empty_pages": empty,
+        "failed_pages": [i for i in empty if notes.get(i) == "failed"],
+        "image_pages": [i for i in empty if notes.get(i) == "image"],
+        "truncated_pages": [i for i in sorted(notes) if notes[i] == "truncated"],
+    }
+
+
+def _warn_about(info: Mapping[str, Any], n_pages: int) -> None:
+    """Log what the document lost, if anything (page counts only, no text)."""
+    if info["empty_pages"] or info["truncated_pages"]:
+        log.warning(
+            "glosa: of %d pages, %d have no text (%d unreadable, %d with pictures only) and %d were cut",
+            n_pages,
+            len(info["empty_pages"]),
+            len(info["failed_pages"]),
+            len(info["image_pages"]),
+            len(info["truncated_pages"]),
+        )
+    if info["damaged_streams"]:
+        log.warning(
+            "glosa: the PDF is damaged (%d of its streams); pages may lack part of their text",
+            info["damaged_streams"],
+        )
+
+
 # --------------------------------------------------------------------------- modes
 
 
@@ -173,11 +203,12 @@ def _flash(
     from .flash import extract_toc
     from .flash.api import flash_rejection_reason, prepare_structure
     from .optimize import optimize_tree
-    from .pdf import PDFIUM_LOCK, open_pdf
+    from .pdf import PDFIUM_LOCK, damaged_streams, is_encrypted, open_pdf
     from .summarize import call_on_worker, summarize_tree
 
     with PDFIUM_LOCK:
         pdf = open_pdf(path, limits)
+        encrypted = is_encrypted(pdf)
         try:
             # close_document: PDFium's per-document cache is freed as soon as the
             # last page is read, before the layout stages.
@@ -195,6 +226,8 @@ def _flash(
     # stored, summarized and read back.
     layout_texts: list[str] = result["page_texts"]
     page_texts: PlainPages = result["plain_texts"]
+    if not encrypted:
+        page_texts.damaged_streams = damaged_streams(path)
     _clean_pages(layout_texts, limits)
     _clean_pages(page_texts, limits)
     structure, toc_source = prepare_structure(result, max_title_chars=limits.max_title_chars)
@@ -241,16 +274,19 @@ def _standard(
     model: str,
     usage: Usage,
 ) -> tuple[list[dict], PlainPages, str | None]:
-    from .pdf import PDFIUM_LOCK, open_pdf, plain_page_texts
+    from .pdf import PDFIUM_LOCK, damaged_streams, is_encrypted, open_pdf, plain_page_texts
     from .standard import build_tree
 
     with PDFIUM_LOCK:
         pdf = open_pdf(path, limits)
+        encrypted = is_encrypted(pdf)
         try:
             # The path lets long documents be re-read in runs from fresh copies.
             page_texts = plain_page_texts(pdf, limits, source=path)
         finally:
             pdf.close()
+    if not encrypted:
+        page_texts.damaged_streams = damaged_streams(path)
     _clean_pages(page_texts, limits)
     if not any(text.strip() for text in page_texts):
         raise DocumentRejected(
@@ -274,7 +310,10 @@ def submit_document(
     limits: Limits,
     stacklevel: int = 2,
 ) -> dict[str, Any]:
-    """Index one PDF and store it; returns ``{"doc_id", "name", "usage"}``.
+    """Index one PDF and store it.
+
+    Returns ``{"doc_id", "name", "usage"}`` and what indexing found out about the
+    document (:data:`glosa.store.INFO_KEYS`).
 
     Steps: validate ``metadata`` and the path (it must name a ``.pdf`` file;
     the document name is the sanitized file name), open the PDF once (see
@@ -338,6 +377,11 @@ def submit_document(
         check_page_bounds(structure, len(page_texts))
         tree = structure_for_output(structure, summary=True)
         del structure
+        info: dict[str, Any] = {
+            **_page_report(page_texts, page_texts.notes),
+            "damaged_streams": page_texts.damaged_streams,
+            "indexed_by": __version__,
+        }
         doc_id, stored = store.add_document(
             name=name,
             pages=page_texts,
@@ -346,6 +390,7 @@ def submit_document(
             mode=mode,
             toc_source=toc_source,
             metadata=metadata,
+            info=info,
         )
     except LLMError as exc:
         err = LLMError(
@@ -367,6 +412,7 @@ def submit_document(
         )
         err2.usage = usage.to_dict()
         raise err2 from exc
+    _warn_about(info, len(page_texts))
     if stored != given:
         warnings.warn(f'Document "{given}" was stored as "{stored}".', UserWarning, stacklevel=stacklevel)
-    return {"doc_id": doc_id, "name": stored, "usage": usage.to_dict()}
+    return {"doc_id": doc_id, "name": stored, "usage": usage.to_dict(), **info}

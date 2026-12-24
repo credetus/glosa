@@ -96,7 +96,8 @@ _SCHEMA = (
         page_count INTEGER NOT NULL CHECK (page_count >= 0),
         mode TEXT NOT NULL,
         toc_source TEXT,
-        metadata TEXT
+        metadata TEXT,
+        info TEXT
     )""",
     "CREATE INDEX documents_created_at ON documents (created_at DESC, id)",
     """CREATE TABLE pages (
@@ -116,6 +117,18 @@ _SCHEMA = (
 _FORK_ORPHANS: list[sqlite3.Connection] = []
 
 _DOC_COLUMNS = "id, name, description, created_at, page_count, mode, toc_source, metadata"
+#: What indexing found out about a document, kept as JSON in ``documents.info`` and part
+#: of its record (``get_document`` only). None where the version that stored the
+#: document did not record it: the column is NULL for glosa 0.2.0.
+INFO_KEYS = (
+    "empty_pages",
+    "failed_pages",
+    "image_pages",
+    "truncated_pages",
+    "damaged_streams",
+    "indexed_by",
+)
+_BLANKS = " \t\n\r\f\v\x85\xa0"
 _ORDER = "ORDER BY created_at DESC, id ASC"
 
 
@@ -361,6 +374,7 @@ class DocStore:
         mode: str,
         toc_source: str | None,
         metadata: dict | None,
+        info: dict[str, Any] | None = None,
     ) -> tuple[str, str]:
         """Store a document atomically and return ``(doc_id, final_name)``.
 
@@ -390,6 +404,7 @@ class DocStore:
         if metadata is not None and not isinstance(metadata, dict):
             raise InvalidInputError("metadata must be a dict or None")
         meta_json = None if metadata is None else _dumps(metadata, "metadata")
+        info_json = None if info is None else _dumps(info, "info")
         if isinstance(pages, (str, bytes, bytearray, memoryview)) or not isinstance(
             pages, Iterable
         ):
@@ -400,8 +415,17 @@ class DocStore:
         with self._write() as conn:
             final_name = self._unique_name(conn, name)
             conn.execute(
-                f"INSERT INTO documents ({_DOC_COLUMNS}) VALUES (?, ?, ?, ?, 0, ?, ?, ?)",  # noqa: S608
-                (doc_id, final_name, description, _utc_now_iso(), mode, toc_source, meta_json),
+                f"INSERT INTO documents ({_DOC_COLUMNS}, info) VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?)",  # noqa: S608
+                (
+                    doc_id,
+                    final_name,
+                    description,
+                    _utc_now_iso(),
+                    mode,
+                    toc_source,
+                    meta_json,
+                    info_json,
+                ),
             )
             conn.executemany("INSERT INTO pages (doc_id, page, text) VALUES (?, ?, ?)", rows)
             if rows.count:
@@ -437,17 +461,32 @@ class DocStore:
     def get_document(self, doc_id: object) -> dict[str, Any] | None:
         """Return the document record, or None if it does not exist.
 
-        Keys: id, name, description, created_at, page_count, mode, toc_source, metadata.
+        Keys: id, name, description, created_at, page_count, mode, toc_source,
+        metadata, and :data:`INFO_KEYS` (page lists hold 1-based page numbers).
+        For a document stored by glosa 0.2.0, ``empty_pages`` is read from its
+        page texts and the others are None (not recorded).
         """
         doc_id = validate_doc_id(doc_id)
         with self._connect(create=False) as conn:
             if conn is None:
                 return None
             row = conn.execute(
-                f"SELECT {_DOC_COLUMNS} FROM documents WHERE id = ?",  # noqa: S608
+                f"SELECT {_DOC_COLUMNS}, info FROM documents WHERE id = ?",  # noqa: S608
                 (doc_id,),
             ).fetchone()
-        return None if row is None else _doc_dict(row)
+            if row is None:
+                return None
+            try:
+                info = json.loads(row[8] or "null")
+            except ValueError:
+                log.warning(
+                    "glosa store: unreadable info JSON for %s; treating it as absent", row[0]
+                )
+                info = None
+            if not isinstance(info, dict):
+                query = "SELECT page FROM pages WHERE doc_id = ? AND trim(text, ?) = '' ORDER BY page"
+                info = {"empty_pages": [r[0] for r in conn.execute(query, (doc_id, _BLANKS))]}
+        return {**_doc_dict(row), **{key: info.get(key) for key in INFO_KEYS}}
 
     def list_documents(
         self,
@@ -819,7 +858,7 @@ class DocStore:
             yield conn
         except sqlite3.Error as exc:
             failed = True
-            if "no such table" in str(exc):
+            if "no such table" in str(exc) or "no such column" in str(exc):
                 self._ready = False  # the file was replaced; re-initialize on the next call
             raise self._error(exc) from exc
         except BaseException:
@@ -949,11 +988,30 @@ class DocStore:
             app_id = conn.execute("PRAGMA application_id").fetchone()[0]
             if version != SCHEMA_VERSION or app_id != APPLICATION_ID:
                 raise GlosaError(f"{self._db_path} is not a glosa database", code="STORE_ERROR")
+            self._add_info(conn)
             self._enable_wal(conn)
         except sqlite3.Error as exc:
             raise self._error(exc) from exc
         finally:
             conn.close()
+
+    def _add_info(self, conn: sqlite3.Connection) -> None:
+        """Give a library created by glosa 0.2.0 the ``documents.info`` column.
+
+        The schema version stays 1: the column is nullable and 0.2.0 names every
+        column it reads or writes, so both versions can use the same library.
+        """
+        query = "SELECT 1 FROM pragma_table_info('documents') WHERE name = 'info'"
+        if conn.execute(query).fetchone():
+            return
+        self._begin_immediate(conn)
+        try:
+            if not conn.execute(query).fetchone():  # another process may have added it
+                conn.execute("ALTER TABLE documents ADD COLUMN info TEXT")
+            conn.execute("COMMIT")
+        except BaseException:
+            _rollback(conn)
+            raise
 
     def _unclaimed(self, conn: sqlite3.Connection) -> bool:
         """True if the database is still empty (``user_version`` 0, no schema objects).

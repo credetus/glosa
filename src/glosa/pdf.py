@@ -12,15 +12,19 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import stat
 import sys
 import threading
+import time
+import zlib
+from typing import BinaryIO
 
 import pypdfium2
 import pypdfium2.raw as pdfium_c
 
 from .config import DEFAULT_LIMITS, Limits
-from .errors import DocumentRejected, InvalidInputError, NotFoundError
+from .errors import DocumentRejected, InvalidInputError, NotFoundError, is_foreign
 from .flash._limits import ParseBudget, ParseBudgetExceeded
 from .text import scrub_surrogates
 
@@ -28,6 +32,8 @@ __all__ = [
     "HEADER_WINDOW",
     "PDFIUM_LOCK",
     "PlainPages",
+    "damaged_streams",
+    "is_encrypted",
     "load_document",
     "open_pdf",
     "plain_page_texts",
@@ -196,6 +202,7 @@ class PlainPages(list[str]):
     def __init__(self) -> None:
         super().__init__()
         self.notes: dict[int, str] = {}
+        self.damaged_streams: int | None = None  # see damaged_streams()
 
     def expect(self, n_pages: int) -> None:
         """Every page counts as unread until :meth:`read` has read it."""
@@ -346,3 +353,129 @@ def plain_page_texts(
             if doc is not pdf:
                 doc.close()
     return texts
+
+
+# ----------------------------------------------------------------------------- damage
+
+#: :func:`damaged_streams` gives up after this long.
+DAMAGE_CHECK_SECONDS = 5.0
+_STREAM = re.compile(rb"(?<!end)stream(?:\r\n|\n|\r)")
+_END = re.compile(rb"endstream")
+_FLATE = re.compile(rb"/Filter\s*(?:\[\s*)?/(?:FlateDecode|Fl)\b")
+_IMAGE = re.compile(rb"/Subtype\s*/Image\b")
+_LENGTH = re.compile(rb"/Length\s+(\d{1,12})\b(?!\s+\d+\s+R\b)")
+_DICT_WINDOW = 4096  # an object's dictionary is looked for this far before its stream
+_BLOCK = 32 * 1024  # bytes read from the file at once; read again for each small stream
+_STEP = 64 * 1024  # bytes fed to zlib at once
+_MAX_STEP_OUT = 1024 * 1024  # and taken from it at once
+
+
+def is_encrypted(pdf: pypdfium2.PdfDocument) -> bool:
+    with PDFIUM_LOCK:
+        return bool(pdfium_c.FPDF_GetSecurityHandlerRevision(pdf) != -1)
+
+
+def damaged_streams(path: str | os.PathLike[str]) -> int | None:
+    """How many compressed streams of the (unencrypted) file are damaged.
+
+    PDFium keeps what it can decode of such a stream and reports nothing, so a page may
+    lose part of its text, or show garbage, without a sign. Images are left out: they
+    hold no text. A wrong checksum counts only when most streams of the file have a
+    right one; some writers never get it right. None when it is not known: the file is
+    gone, or the check took more than :data:`DAMAGE_CHECK_SECONDS`.
+    """
+    deadline = time.monotonic() + DAMAGE_CHECK_SECONDS
+    found = dict.fromkeys(("intact", "damaged", "checksum", "unverified"), 0)
+    try:
+        # Not mmap: a mapped file that shrinks meanwhile ends the process (SIGBUS).
+        with open(path, "rb") as file:
+            size = os.fstat(file.fileno()).st_size
+            pos = 0
+            while match := _find(file, _STREAM, pos, deadline):
+                at, start = match
+                pos = start
+                head = _read_at(file, max(0, at - _DICT_WINDOW), min(at, _DICT_WINDOW))
+                head = head[head.rfind(b" obj") + 1 :]
+                if not _FLATE.search(head) or _IMAGE.search(head):
+                    continue
+                length = _LENGTH.search(head)
+                end = start + int(length.group(1)) if length else size
+                if not _read_at(file, end, 16).lstrip().startswith(b"endstream"):
+                    marker = _find(file, _END, start, deadline)
+                    end = marker[0] if marker else size
+                found[_check_stream(file, start, end, deadline)] += 1
+                pos = end
+    except _OutOfTime:
+        return found["damaged"] or None
+    except OSError as exc:
+        if is_foreign(exc):
+            raise
+        return None
+    if found["checksum"] < found["intact"]:
+        return found["damaged"] + found["checksum"]
+    return found["damaged"]
+
+
+class _OutOfTime(Exception):
+    pass
+
+
+def _read_at(file: BinaryIO, start: int, size: int) -> bytes:
+    file.seek(start)
+    return file.read(size)
+
+
+def _find(
+    file: BinaryIO, pattern: re.Pattern[bytes], pos: int, deadline: float
+) -> tuple[int, int] | None:
+    """Start and end of the first match at or after ``pos`` (matches are under 16 bytes)."""
+    while True:
+        if time.monotonic() > deadline:
+            raise _OutOfTime
+        before = min(pos, 3)  # what the pattern's lookbehind needs
+        block = _read_at(file, pos - before, _BLOCK)
+        match = pattern.search(block, before)
+        last = len(block) < _BLOCK
+        if match and (last or match.end() < len(block)):
+            base = pos - before
+            return base + match.start(), base + match.end()
+        if last:
+            return None
+        pos += len(block) - before - 16
+
+
+def _check_stream(file: BinaryIO, start: int, end: int, deadline: float) -> str:
+    """What decoding the zlib stream at ``start:end`` shows, a key of ``found`` above."""
+    if end - start < 8:
+        return "unverified"  # nothing, or an empty stream
+    first, second = _read_at(file, start, 2)
+    if first & 0x0F != 8 or (first << 8 | second) % 31:
+        return "damaged"
+    # Raw deflate after the two header bytes, so that the checksum is judged apart.
+    inflate = zlib.decompressobj(-zlib.MAX_WBITS)
+    checksum = 1
+    chunk = b""
+    at = start + 2
+    try:
+        while not inflate.eof:
+            if not chunk:
+                chunk = _read_at(file, at, max(0, min(_STEP, end - at)))
+                at += len(chunk)
+            out = inflate.decompress(chunk, _MAX_STEP_OUT)
+            checksum = zlib.adler32(out, checksum)
+            if not chunk and not out:  # the input ended, and nothing is held back
+                break
+            chunk = inflate.unconsumed_tail
+            if time.monotonic() > deadline:
+                raise _OutOfTime
+    except zlib.error:
+        return "damaged"
+    if inflate.eof:
+        written = inflate.unused_data[:4]
+        written += _read_at(file, at, max(0, min(4 - len(written), end - at)))
+        if len(written) < 4:
+            return "unverified"
+        return "intact" if int.from_bytes(written, "big") == checksum else "checksum"
+    # Some writers flush without closing the stream: all of its data is there.
+    tail = _read_at(file, max(start, end - 8), min(8, end - start)).rstrip(b"\r\n")
+    return "unverified" if tail.endswith(b"\x00\x00\xff\xff") else "damaged"

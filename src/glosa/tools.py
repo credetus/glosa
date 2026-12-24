@@ -97,6 +97,17 @@ _MAX_TREE_DEPTH = 64
 _SPEC_SPACE = " \t\n\r\f\v"  # ASCII whitespace, as \s matches in the ASCII grammar
 _PAGE_BATCH = 8  # pages read per store round trip by get_page_content
 _SPEC_DISPLAY_CHARS = 300
+#: Said to the model about a page whose stored text is missing or cut, by the
+#: page list of the document record that names the page.
+_PAGE_NOTES = {
+    "failed_pages": "This page could not be read when the document was indexed. Its content is unknown, not blank.",
+    "image_pages": "This page has pictures or drawings but no text. What they show is unknown.",
+    "truncated_pages": "This page's text was too long to store whole. Its end is missing.",
+}
+_NO_TEXT_NOTE = "No text was found on this page."
+_DAMAGED_NOTE = (
+    "The PDF file is damaged. Some pages may lack part of their text without saying so."
+)
 _ECHO_CHARS = 60  # model input echoed back in error messages
 
 # --------------------------------------------------------------------------- tool contract
@@ -1247,6 +1258,8 @@ class ToolRunner:
         metadata = _flat_metadata(doc.get("metadata"), min(4000, budget // 4))
         if metadata is not None:
             data["metadata"] = metadata
+        if doc.get("damaged_streams"):
+            data["note"] = _DAMAGED_NOTE
         return _success(
             data, {"summary": "Document is ready for analysis and querying.", "options": options}
         )
@@ -1342,7 +1355,7 @@ class ToolRunner:
                 },
                 "INVALID_INPUT",
             )
-        content, included, truncated = self._read_pages(doc["id"], valid)
+        content, included, truncated = self._read_pages(doc, valid)
         remaining = valid[len(included) :]
 
         options = [
@@ -1390,15 +1403,19 @@ class ToolRunner:
         )
 
     def _read_pages(
-        self, doc_id: str, pages: list[int]
+        self, doc: Mapping[str, Any], pages: list[int]
     ) -> tuple[list[dict[str, Any]], list[int], tuple[int, int, int] | None]:
         """Pack page entries in order until the budget is used; read only what is packed.
 
         Packing stops at the first page that does not fit, so the pages returned are
         a prefix of the request and the store is never asked for pages that will not
         be sent. The first page is always returned, hard-truncated if it alone is
-        over the budget.
+        over the budget. A page with missing or cut text carries a ``"note"``.
         """
+        doc_id = doc["id"]
+        notes = {
+            page: note for key, note in _PAGE_NOTES.items() for page in doc.get(key) or ()
+        }
         budget = self._budget
         content: list[dict[str, Any]] = []
         included: list[int] = []
@@ -1411,11 +1428,18 @@ class ToolRunner:
                 if not isinstance(text, str):
                     text = f"Page {page} content not available"
                 entry: dict[str, Any] = {"page": page, "text": text}
+                note = notes.get(page) or (None if text.strip() else _NO_TEXT_NOTE)
+                if note is not None:
+                    entry["note"] = note
                 size = _dumps_len(entry) + 2  # +2: the ", " list separator
                 if size > budget:
                     if content:
                         return content, included, truncated
-                    entry, shown = _truncate_page(page, text, budget)
+                    # the note goes with the page: a page cut when it was stored is
+                    # about as long as the whole default budget
+                    extra = {} if note is None else {"note": note}
+                    entry, shown = _truncate_page(page, text, budget - _dumps_len(extra))
+                    entry.update(extra)
                     truncated = (page, shown, len(text))
                     size = _dumps_len(entry) + 2
                 content.append(entry)
