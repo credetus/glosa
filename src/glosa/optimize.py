@@ -40,7 +40,7 @@ import re
 import threading
 import unicodedata
 from collections import OrderedDict
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from typing import TYPE_CHECKING, Any, Protocol
 
@@ -113,10 +113,8 @@ class PageLinesLike(Protocol):
 TRIGGER_PAGES = 5  # only collapsed nodes larger than this are offered to expand
 ROUTING_COST = 1  # R(v), in pages
 PAGE_CHARS = 6000  # most text of one page an expand prompt carries
-EXPAND_BUDGET_CHARS = (
-    96_000  # page text per expand prompt; a page gets min(PAGE_CHARS, budget // pages)
-)
-MIN_PAGE_CHARS = 200  # a node whose per-page share would fall below this is not expanded
+EXPAND_BUDGET_CHARS = 96_000  # page text per expand prompt; a longer section takes several
+MAX_EXPAND_WINDOWS = 32  # prompts per section; the pages past them are not looked at
 TITLE_MAX_CHARS = 200  # a same-page union title longer than this falls back to a page label
 PROPOSED_TITLE_MAX_CHARS = 300  # cap on a model-proposed heading (via text.clean_title)
 PROPOSED_TITLE_INPUT_MAX = 1000  # a proposed "heading" longer than this is rejected outright
@@ -699,7 +697,12 @@ def own_children(
 
 
 def validate_proposals(
-    answer: Any, node_title: Any, start: int, end: int, pages: Sequence[str]
+    answer: Any,
+    node_title: Any,
+    start: int,
+    end: int,
+    pages: Sequence[str],
+    limit: int = MAX_PROPOSALS,
 ) -> list[Node]:
     """The well-formed subsections of an expand reply, as candidate child nodes.
 
@@ -707,7 +710,8 @@ def validate_proposals(
     (not bool) ``page`` within ``start..end``, whose heading key is non-empty and
     printed on that page, not seen before, not the node's own title, and not
     before the previous accepted item's page. Anything else is dropped, never
-    repaired. Titles are cleaned and capped at 300 characters.
+    repaired. Titles are cleaned and capped at 300 characters. At most ``limit``
+    items are read.
     """
     if not isinstance(answer, dict):
         return []
@@ -718,7 +722,7 @@ def validate_proposals(
     accepted: list[Node] = []
     seen: set[str] = set()
     cached_page, cached_key = 0, ""
-    for item in items[:MAX_PROPOSALS]:
+    for item in items[:limit]:
         if not isinstance(item, dict):
             continue
         title, page = item.get("title"), item.get("page")
@@ -777,6 +781,7 @@ class _Expander:
         do_merge: bool,
         frozen: dict[int, Node],
         stats: _Stats,
+        unread: set[int] | None = None,
     ) -> None:
         self.pages = pages
         self.lines = lines
@@ -790,6 +795,7 @@ class _Expander:
         self.do_merge = do_merge
         self.frozen = frozen
         self.stats = stats
+        self.unread = unread
         self.cancel = threading.Event()
         self._pool: ThreadPoolExecutor | None = None
         self._page_tokens: list[int] | None = None
@@ -825,17 +831,48 @@ class _Expander:
         )
         return parse_json_object(reply)
 
+    def _windows(self, start: int, end: int, per_page: int) -> Iterator[tuple[int, int]]:
+        """``start..end`` in runs of pages whose shown text fits the budget together."""
+        lo, size = start, 0
+        for n in range(start, end + 1):
+            shown = min(len(self.pages[n - 1] or ""), per_page)
+            if n > lo and size + shown > self.budget:
+                yield lo, n - 1
+                lo, size = n, 0
+            size += shown
+        yield lo, end
+
     def _propose(self, title: Any, start: int, end: int, per_page: int) -> list[Node]:
-        if self.cancel.is_set():
-            return []
-        prompt = _expand_prompt(title, start, end, self.pages, per_page)
-        answer = self._ask(prompt)
-        if answer is None and not self.cancel.is_set():
-            answer = self._ask(prompt)  # a broken reply gets one more try
-        del prompt
-        if answer is None:
-            return []
-        return validate_proposals(answer, title, start, end, self.pages)
+        found: list[Any] = []
+        for asked, (lo, hi) in enumerate(self._windows(start, end, per_page)):
+            if self.cancel.is_set():
+                return []
+            if asked >= MAX_EXPAND_WINDOWS:
+                self._not_read(lo, end)
+                break
+            prompt = _expand_prompt(title, lo, hi, self.pages, per_page)
+            try:
+                answer = self._ask(prompt)
+                if answer is None and not self.cancel.is_set():
+                    answer = self._ask(prompt)  # a broken reply gets one more try
+            except LLMError as err:
+                if err.fatal:
+                    raise  # every other prompt would fail the same way
+                answer = None  # refused: the other windows still count
+            del prompt
+            if answer is None:
+                self._not_read(lo, hi)
+                continue
+            part = answer.get("subsections")
+            if isinstance(part, list):
+                found.extend(part[:MAX_PROPOSALS])
+        return validate_proposals(
+            {"subsections": found}, title, start, end, self.pages, limit=len(found)
+        )
+
+    def _not_read(self, lo: int, hi: int) -> None:
+        if self.unread is not None and not self.cancel.is_set():
+            self.unread.update(range(lo, hi + 1))
 
     # -- the tree half (calling thread)
 
@@ -845,10 +882,7 @@ class _Expander:
         end = min(subtree_end(node), len(self.pages))
         if end < start or start < 1:
             return None
-        n_pages = end - start + 1
-        per_page = min(PAGE_CHARS, self.budget // n_pages)
-        if per_page < MIN_PAGE_CHARS:
-            return None  # too long to show the model within the budget
+        per_page = min(PAGE_CHARS, self.budget)
         if not any((self.pages[i] or "").strip() for i in range(start - 1, end)):
             return None  # no text: nothing could be validated
         return start, end, per_page
@@ -1011,6 +1045,7 @@ def optimize_tree(
     max_rounds: int = MAX_ROUNDS,
     expand_budget_chars: int = EXPAND_BUDGET_CHARS,
     stats: dict[str, Any] | None = None,
+    unread: set[int] | None = None,
 ) -> list[Node]:
     """Refine ``structure`` in place and return it.
 
@@ -1022,10 +1057,12 @@ def optimize_tree(
     :func:`glosa.summarize.summarize_tree`, which removes it.
 
     A fatal :class:`LLMError` (``err.fatal``) aborts the run; a per-prompt
-    failure leaves that node collapsed. ``summary_words`` prices each child's
-    summary in the read-cost check. ``stats``, when given, receives the run's
-    counters (rounds, merges, same_page_merges, same_page_dropped, expands,
-    kept_collapsed).
+    failure leaves out the headings of the pages it asked about. ``summary_words``
+    prices each child's summary in the read-cost check. ``stats``, when given,
+    receives the run's counters (rounds, merges, same_page_merges,
+    same_page_dropped, expands, kept_collapsed), and ``unread`` the pages of long
+    sections whose headings may be missing: the model refused the prompt, or the
+    section is longer than ``MAX_EXPAND_WINDOWS`` prompts.
     """
     if mode not in OPTIMIZE_MODES:
         raise ConfigError("optimize must be 'full', 'merge' or 'off'")
@@ -1068,6 +1105,7 @@ def optimize_tree(
             do_merge=True,
             frozen=frozen,
             stats=counters,
+            unread=unread,
         )
         if do_expand
         else None

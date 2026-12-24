@@ -40,6 +40,7 @@ __all__ = [
     "iter_with_depth",
     "iter_with_parent",
     "join_pages",
+    "join_texts",
     "max_depth",
     "node_count",
     "outline_headings",
@@ -207,13 +208,25 @@ def own_pages(node: Node) -> tuple[int, int] | None:
     return start, end
 
 
+def join_texts(texts: Iterable[str | None]) -> str:
+    """Page texts in a row, each on a new line (a page's text usually ends without one)."""
+    out: list[str] = []
+    for text in texts:
+        if text:
+            if out and not out[-1].endswith("\n"):
+                out.append("\n")
+            out.append(text)
+    return "".join(out)
+
+
 def join_pages(page_texts: Sequence[str], start: int, end: int) -> str:
-    """Concatenated text of pages ``start..end`` (1-based, inclusive; out-of-range pages are skipped)."""
+    """Text of pages ``start..end`` (1-based, inclusive; out-of-range pages are skipped), joined
+    by :func:`join_texts`."""
     lo = max(1, start)
     hi = min(end, len(page_texts))
     if hi < lo:
         return ""
-    return "".join(page_texts[i] or "" for i in range(lo - 1, hi))
+    return join_texts(page_texts[i] for i in range(lo - 1, hi))
 
 
 def own_text(node: Node, page_texts: Sequence[str]) -> str:

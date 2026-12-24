@@ -159,14 +159,18 @@ def _clean_pages(texts: MutableSequence[str], limits: Limits) -> None:
         texts[i] = scrub_surrogates(text[:cap])
 
 
-def _page_report(texts: Sequence[str], notes: Mapping[int, str]) -> dict[str, list[int]]:
-    """The 1-based pages stored without text, or cut (``notes`` as in PlainPages)."""
+def _page_report(
+    texts: Sequence[str], notes: Mapping[int, str], unread: set[int]
+) -> dict[str, list[int]]:
+    """The 1-based pages stored without text, or cut (``notes`` as in PlainPages), and
+    those the model gave no headings for."""
     empty = [i for i, text in enumerate(texts, 1) if not text.strip()]
     return {
         "empty_pages": empty,
         "failed_pages": [i for i in empty if notes.get(i) == "failed"],
         "image_pages": [i for i in empty if notes.get(i) == "image"],
         "truncated_pages": [i for i in sorted(notes) if notes[i] == "truncated"],
+        "pages_without_headings": sorted(unread),
     }
 
 
@@ -180,6 +184,12 @@ def _warn_about(info: Mapping[str, Any], n_pages: int) -> None:
             len(info["failed_pages"]),
             len(info["image_pages"]),
             len(info["truncated_pages"]),
+        )
+    if info["pages_without_headings"]:
+        log.warning(
+            "glosa: the outline may lack headings on %d of %d pages, which the model did not answer for",
+            len(info["pages_without_headings"]),
+            n_pages,
         )
     if info["damaged_streams"]:
         log.warning(
@@ -199,6 +209,7 @@ def _flash(
     llm: LLMClient,
     model: str,
     usage: Usage,
+    unread: set[int],
 ) -> tuple[list[dict], PlainPages, str]:
     from .flash import extract_toc
     from .flash.api import flash_rejection_reason, prepare_structure
@@ -251,6 +262,7 @@ def _flash(
         usage=usage,
         concurrency=cfg.summary_concurrency,
         summary_words=cfg.summary_max_words,
+        unread=unread,
     )
     del layout_texts
     summarize_tree(
@@ -275,6 +287,7 @@ def _standard(
     llm: LLMClient,
     model: str,
     usage: Usage,
+    unread: set[int],
 ) -> tuple[list[dict], PlainPages, str | None]:
     from .pdf import PDFIUM_LOCK, damaged_streams, is_encrypted, open_pdf, plain_page_texts
     from .standard import build_tree
@@ -294,7 +307,7 @@ def _standard(
         raise DocumentRejected(
             "The PDF has no text layer (scanned or image-only); run OCR before indexing it."
         )
-    structure = build_tree(page_texts, llm=llm, model=model, usage=usage, cfg=cfg)
+    structure = build_tree(page_texts, llm=llm, model=model, usage=usage, cfg=cfg, unread=unread)
     return structure, page_texts, None
 
 
@@ -354,6 +367,7 @@ def submit_document(
     index_model = cfg.require_model()  # before any work: no model, no index
     summary_model = cfg.effective_summary_model or index_model
     usage = Usage()
+    unread: set[int] = set()  # pages whose headings the model did not give
     try:
         _check_name_room(store, name)
         build = _flash if mode == "flash" else _standard
@@ -367,6 +381,7 @@ def submit_document(
                 llm=run_llm,
                 model=summary_model if mode == "flash" else index_model,
                 usage=usage,
+                unread=unread,
             )
             description = generate_description(
                 structure,
@@ -380,7 +395,7 @@ def submit_document(
         tree = structure_for_output(structure, summary=True)
         del structure
         info: dict[str, Any] = {
-            **_page_report(page_texts, page_texts.notes),
+            **_page_report(page_texts, page_texts.notes, unread),
             "damaged_streams": page_texts.damaged_streams,
             "indexed_by": __version__,
         }

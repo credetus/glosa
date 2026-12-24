@@ -929,6 +929,103 @@ def test_non_fatal_generation_failure_skips_the_group():
     assert [t for t, *_ in shape(tree)] == ["Pages 1-10", "Pages 11-12"]
 
 
+def _refuse(fake: Fake, page: int, answer: Any) -> None:
+    """Every generation prompt that shows ``page`` is answered with ``answer``."""
+    for kind in ("generate_init", "generate_continue"):
+        fake.over[kind] = lambda prompt, _: (
+            answer if page in dict(pages_of(docs(prompt)[0])) else None
+        )
+
+
+@pytest.mark.parametrize(
+    "answer", [Err(400), "I cannot help with this document.", "", "null"], ids=str
+)
+def test_a_refused_page_loses_only_itself(answer):
+    fake = Fake()
+    _refuse(fake, 6, answer)
+    unread: set[int] = set()
+    llm = StubLLM(fake)
+    tree = ST.build_tree(
+        report(toc_lines=None), llm=llm, model="m", usage=None, cfg=cfg(), concurrency=4, unread=unread
+    )
+    assert shape(tree) == EXPECTED  # page 6 has no heading of its own
+    assert unread == {6}
+
+
+def test_an_empty_list_is_an_answer():
+    fake = Fake()
+    _refuse(fake, 20, "[]")
+    unread: set[int] = set()
+    pages = report(n=40, toc_lines=None, sections=[*SECTIONS, ("5", "Annex", 35, True)], words=900)
+    ST.build_tree(pages, llm=StubLLM(fake), model="m", usage=None, cfg=cfg(), unread=unread)
+    groups = {tuple(n for n, _ in pages_of(docs(p)[0])) for p in fake.prompts("generate_continue")}
+    assert unread == set() and all(b[-1] - b[0] > 4 for b in groups)  # none was asked in halves
+
+
+def test_refused_groups_are_split_a_bounded_number_of_times():
+    fake = Fake()
+    fake.over["generate_init"] = lambda p, m: Err(400)
+    unread: set[int] = set()
+    tree = ST.build_tree(
+        report(n=60, toc_lines=None, words=900), llm=StubLLM(fake), model="m", usage=None, cfg=cfg(),
+        unread=unread,
+    )
+    assert [n["title"] for n in tree][:2] == ["Pages 1-10", "Pages 11-20"]
+    assert unread == set(range(1, 61))
+    groups = len(list(ST.page_groups([0, *range(2400, 2400 * 61, 2400)], 1, 60)))
+    assert fake.calls["generate_init"] <= groups + 2 * ST.MAX_REFUSED_SPLITS + 2
+
+
+def _far_conclusion(fake: Fake | None = None) -> ST._Run:
+    sections = [*SECTIONS[:5], ("4", "Conclusion", 36, True)]
+    return run_of(report(n=60, toc_lines=TOC_LINES, sections=sections, words=1500), fake)
+
+
+def _windows(fake: Fake, kind: str) -> list[list[int]]:
+    return [[n for n, _ in pages_of(docs(p)[0])] for p in fake.prompts(kind)]
+
+
+def test_a_missing_entry_is_searched_beyond_the_first_window():
+    run = _far_conclusion(fake := Fake())
+    entries: list[dict] = [
+        {"structure": "3", "title": "Results", "physical_index": 10},
+        {"structure": "4", "title": "Conclusion"},
+    ]
+    try:
+        run._locate_missing(entries)
+    finally:
+        run.close()
+    assert entries[1]["physical_index"] == 36
+    windows = _windows(fake, "fill")
+    assert len(windows) > 3 and max(map(len, windows)) <= 6
+    assert [n for w in windows for n in w] == list(range(10, windows[-1][-1] + 1))  # no gap, no overlap
+
+
+def test_a_wrong_entry_is_searched_beyond_the_first_window():
+    run = _far_conclusion(fake := Fake())
+    items = [{"title": "Results", "physical_index": 10}, {"title": "Conclusion", "physical_index": 14}]
+    try:
+        run._fix(items, [1], 1, 60)
+    finally:
+        run.close()
+    assert items[1]["physical_index"] == 36
+    assert 3 < fake.calls["fix"] <= ST.MAX_WINDOWS
+
+
+def test_the_windows_searched_are_capped(monkeypatch):
+    def search(titles: list[str]) -> int:
+        run = _far_conclusion(fake := Fake())
+        try:
+            run._locate_missing([{"structure": None, "title": title} for title in titles])
+        finally:
+            run.close()
+        return fake.calls["fill"]
+
+    assert search(["Nowhere"]) == ST.MAX_WINDOWS  # per entry
+    monkeypatch.setattr(ST, "MAX_EXTRA_WINDOWS", 9)
+    assert search(["Nowhere", "Not here", "Nor here"]) == 3 + 9  # per run
+
+
 def test_none_inside_titles_is_kept():
     """Bug 10: extract_json turned 'None' into 'null' inside strings."""
     sections = [("1", "None of the Above", 3, True), ("2", "True Story", 8, True)]

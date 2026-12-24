@@ -20,6 +20,8 @@ import math
 import struct
 from typing import Any, Optional
 
+import pypdfium2.raw as pdfium_c
+
 from ...errors import is_foreign
 from .._guard import page_failed
 from .._limits import ParseBudgetExceeded
@@ -144,24 +146,59 @@ def _page_pass1(
     open until their pass 2 is done; see ``parse_charlevel_meta``). On an error
     the page is closed and the error propagates; ``type3_ext`` is only updated
     once every char of the page has been read. ``budget`` and ``charge``: see
-    ``_extract_raw_chars``.
+    ``_extract_raw_chars``. A page with a /Rotate whose text is upright once it is applied
+    is turned (``_turn_page``) and read again.
     """
-    page = pdf[page_idx]
-    try:
-        page_vb, page_rot = _page_meta(page)
-        text_page = page.get_textpage()
+    while True:
+        page = pdf[page_idx]
         try:
-            if plain is not None:
-                _read_plain(page, text_page, page_idx, plain, max_chars, budget)
-                charge = False  # the same characters, counted once
-            raw_chars, _objects = _extract_raw_chars(page, text_page.raw, page_vb, max_chars, budget, charge)
+            page_vb, page_rot = _page_meta(page)
+            text_page = page.get_textpage()
+            try:
+                if plain is not None:
+                    _read_plain(page, text_page, page_idx, plain, max_chars, budget)
+                    charge = False  # the same characters, counted once
+                raw_chars, objects = _extract_raw_chars(page, text_page.raw, page_vb, max_chars, budget, charge)
+            finally:
+                text_page.close()
+            if page_rot and page_vb and _reads_upright(raw_chars, page_rot) and _turn_page(page, page_vb, page_rot):
+                page.close()
+                plain, charge = None, False
+                del raw_chars, objects
+                continue  # read it again: its /Rotate is 0 now
             _accumulate_type3_extents(raw_chars, type3_ext)
-        finally:
-            text_page.close()
-    except BaseException:
-        page.close()
-        raise
-    return page, raw_chars, page_vb, page_rot
+        except BaseException:
+            page.close()
+            raise
+        return page, raw_chars, page_vb, page_rot
+
+
+def _reads_upright(raw_chars: list[dict], rotation: int) -> bool:
+    """Whether most of the page's glyphs stand upright once the page is turned by its /Rotate."""
+    turned = sum(char["obj"]["rot"] == rotation for char in raw_chars)
+    return turned * 2 > len(raw_chars)
+
+
+def _turn_page(page: Any, view_box: tuple, rotation: int) -> bool:
+    """Turn the content of the loaded document's page by its /Rotate and set that to 0; whether it worked.
+
+    The layout stages read upright text only, and a landscape page is commonly a portrait
+    one with turned text and a /Rotate. The page has to be loaded again to see the change;
+    the file is not touched.
+    """
+    x0, y0, x1, y1 = view_box
+    turn = {
+        90: (0, -1, 1, 0, -y0, x1),
+        180: (-1, 0, 0, -1, x1, y1),
+        270: (0, 1, -1, 0, y1, -x0),
+    }.get(rotation)
+    if turn is None or not pdfium_c.FPDFPage_TransFormWithClip(page, pdfium_c.FS_MATRIX(*turn), None):
+        return False
+    width, height = (x1 - x0, y1 - y0) if rotation == 180 else (y1 - y0, x1 - x0)
+    pdfium_c.FPDFPage_SetMediaBox(page, 0, 0, width, height)
+    pdfium_c.FPDFPage_SetCropBox(page, 0, 0, width, height)
+    pdfium_c.FPDFPage_SetRotation(page, 0)
+    return True
 
 
 def _page_pass2(raw_chars: list[dict], page_vb: Any, size_by_font: dict) -> list[dict]:

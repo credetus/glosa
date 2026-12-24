@@ -105,6 +105,8 @@ class _PageCache:
         self._cache: OrderedDict[int, str] = OrderedDict()
 
     def text(self, start: int, end: int) -> str:
+        from .tree import join_texts
+
         missing = [p for p in range(start, end + 1) if p not in self._cache]
         fetched = dict(self._store.get_pages(self._doc_id, missing)) if missing else {}
         parts: list[str] = []
@@ -117,7 +119,7 @@ class _PageCache:
             self._cache.move_to_end(page)
         while len(self._cache) > _TEXT_CACHE_PAGES:
             self._cache.popitem(last=False)
-        return "".join(parts)
+        return join_texts(parts)
 
 
 class GlosaClient:

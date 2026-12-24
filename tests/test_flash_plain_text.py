@@ -221,3 +221,65 @@ def test_a_time_limit_during_the_plain_read_is_raised(make, tmp_path, monkeypatc
     with pytest.raises(GlosaError) as err:
         make().submit_document(write(tmp_path, [normal_page()]))
     assert isinstance(err.value.__cause__, TimeLimit)
+
+
+# --------------------------------------------------------------------------- landscape pages
+
+
+def _chapters() -> bytes:
+    from test_flash_security import document, text
+
+    pages = []
+    for i, name in enumerate(["Introduction", "Methods", "Data", "Results", "Discussion", "Conclusion"], 1):
+        lines = [text(72, 690 - 14 * k, f"Line {k} about {name.lower()}, the words of a page.", 10) for k in range(30)]
+        pages.append(text(72, 720, f"{i} {name}", 18) + b"".join(lines))
+    return document(pages)
+
+
+def _turned(path, rotation: int, out) -> None:
+    """The same document as readers show it, with each page's content turned and a /Rotate to match."""
+    import pypdfium2
+    import pypdfium2.raw as c
+
+    pdf = pypdfium2.PdfDocument(path)
+    for page in pdf:
+        x0, y0, x1, y1 = page.get_bbox()
+        w, h = x1 - x0, y1 - y0
+        turn, size = {
+            90: ((0, 1, -1, 0, h + y0, -x0), (h, w)),
+            180: ((-1, 0, 0, -1, x1, y1), (w, h)),
+            270: ((0, -1, 1, 0, -y0, x1), (h, w)),
+        }[rotation]
+        assert c.FPDFPage_TransFormWithClip(page, c.FS_MATRIX(*turn), None)
+        c.FPDFPage_SetMediaBox(page, 0, 0, *size)
+        page.set_rotation(rotation)
+        page.close()
+    pdf.save(out)
+    pdf.close()
+
+
+@pytest.mark.parametrize("rotation", [90, 180, 270])
+def test_turned_pages_give_the_same_outline_and_layout(tmp_path, rotation) -> None:
+    from glosa.flash import extract_toc
+    from glosa.pdf import PDFIUM_LOCK, open_pdf
+    path, turned = tmp_path / "a.pdf", tmp_path / "b.pdf"
+    path.write_bytes(_chapters())
+    _turned(path, rotation, turned)
+    with PDFIUM_LOCK:
+        a, b = (extract_toc(open_pdf(p), close_document=True, with_plain_texts=True) for p in (path, turned))
+    assert len(a["structure"]) >= 5
+    assert b["structure"] == a["structure"] and b["page_texts"] == a["page_texts"]
+
+
+def test_a_page_turned_on_its_side_is_read_as_drawn(tmp_path) -> None:
+    """A /Rotate with text that is not turned to match: the text reads sideways, and the layout keeps it."""
+    from glosa.flash import extract_toc
+    from glosa.pdf import PDFIUM_LOCK, open_pdf
+    path = tmp_path / "a.pdf"
+    data = _chapters()
+    with PDFIUM_LOCK:
+        path.write_bytes(data)
+        a = extract_toc(open_pdf(path), close_document=True)
+        path.write_bytes(data.replace(b"/Type /Page ", b"/Type /Page /Rotate 90 "))
+        b = extract_toc(open_pdf(path), close_document=True)
+    assert b["structure"] == a["structure"] and b["page_texts"] == a["page_texts"]

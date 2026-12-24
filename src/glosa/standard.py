@@ -103,6 +103,9 @@ Node = dict[str, Any]
 
 GROUP_TOKENS = 20_000  # tagged page text per generation / fill prompt
 WINDOW_TOKENS = 20_000  # page text per locate / fix / index-extraction prompt
+MAX_WINDOWS = 8  # windows of pages searched for one entry, one prompt each
+MAX_EXTRA_WINDOWS = 64  # and searched beyond every entry's first, per run
+MAX_REFUSED_SPLITS = 16  # refused page groups asked again in halves, per run
 PAGE_PROMPT_CHARS = 40_000  # a page's text in any prompt is cut here
 TOC_MAX_CHARS = 100_000  # joined TOC page text sent to the model
 TOC_JSON_MAX_CHARS = 400_000  # accumulated TOC JSON across continuation rounds
@@ -627,6 +630,11 @@ def _reply_items(text: str) -> list[dict[str, Any]]:
     return salvaged if _titled(salvaged) > _titled(parsed) else parsed
 
 
+def _is_list_reply(text: str) -> bool:
+    """Whether a reply holds a JSON list (``[]`` too) or object, and not only prose."""
+    return isinstance(parse_json(text), (list, dict)) if text else False
+
+
 def _structure_code(value: Any) -> str | None:
     if value is None or isinstance(value, bool):
         return None
@@ -856,6 +864,9 @@ class _Run:
         self.error: BaseException | None = None
         self._lock = threading.Lock()
         self._toc_cache: dict[str, list[Node] | None] = {}
+        self.unread: set[int] = set()  # pages the model gave no headings for (see _no_toc)
+        self._refused = 0
+        self._extra_windows = MAX_EXTRA_WINDOWS
 
     def close(self, exc: BaseException | None = None) -> None:
         """Stop the run's pool: queued work is dropped and, after a failure, the calls in
@@ -965,6 +976,17 @@ class _Run:
             return hi
         end = bisect.bisect_right(self.cum, self.cum[lo - 1] + budget, lo, hi + 1) - 1
         return max(lo, min(hi, end))
+
+    def _next_window(self, lo: int, hi: int, asked: int) -> tuple[int, int] | None:
+        """The window after the one that ended before page ``lo``, while an entry (searched
+        in ``asked`` windows so far) and the run may have another."""
+        if lo > hi or asked >= MAX_WINDOWS:
+            return None
+        with self._lock:
+            if self._extra_windows <= 0:
+                return None
+            self._extra_windows -= 1
+        return lo, self._window_end(lo, hi)
 
     def _groups(self, lo: int, hi: int) -> Iterator[tuple[int, int]]:
         return page_groups(self.cum, lo, hi, GROUP_TOKENS)
@@ -1143,21 +1165,31 @@ class _Run:
         return found
 
     def _locate_one(self, item: Node, lo: int, hi: int) -> int | None:
-        prompt = _FILL.format(doc=self._frame_pages(lo, hi), structure=_frame(_dumps(item)))
-        try:
-            reply, _ = self._ask(prompt)
-        except LLMError as err:
-            if err.fatal:
-                raise
-            return None
-        del prompt
-        found = _entries(reply, index=True)
-        idx = found[0]["physical_index"] if found else None
-        return idx if idx is not None and lo <= idx <= hi else None
+        window: tuple[int, int] | None = (lo, self._window_end(lo, hi))
+        asked = 0
+        while window is not None:
+            if self.cancel.is_set():
+                raise CallCancelled
+            a, b = window
+            prompt = _FILL.format(doc=self._frame_pages(a, b), structure=_frame(_dumps(item)))
+            try:
+                reply, _ = self._ask(prompt)
+            except LLMError as err:
+                if err.fatal:
+                    raise
+                reply = ""
+            del prompt
+            found = _entries(reply, index=True)
+            idx = found[0]["physical_index"] if found else None
+            if idx is not None and a <= idx <= b:
+                return idx
+            asked += 1
+            window = self._next_window(b + 1, hi, asked)
+        return None
 
     def _locate_missing(self, entries: list[Node]) -> None:
         """Locate, in parallel, each entry that has no physical_index yet, in the
-        pages between its nearest known neighbours (capped at WINDOW_TOKENS)."""
+        pages between its nearest known neighbours (WINDOW_TOKENS of them per prompt)."""
         count = len(entries)
         prev = [1] * count
         nxt = [self.n] * count
@@ -1178,7 +1210,7 @@ class _Run:
             lo, hi = max(1, prev[i]), min(self.n, nxt[i])
             if hi < lo:
                 continue
-            jobs.append((i, lo, self._window_end(lo, hi)))
+            jobs.append((i, lo, hi))
         if not jobs:
             return
         results = self._map(
@@ -1281,6 +1313,8 @@ class _Run:
     # ----------------------------------------------------------------- 2c. no TOC
 
     def _generate(self, lo: int, hi: int, previous: list[Node]) -> tuple[list[Node], bool] | None:
+        """The headings of pages ``lo..hi`` and whether the reply was cut short; None when the
+        model refused: the call failed, or the reply holds no list (``[]`` is an answer)."""
         if previous:
             shown: list[str] = []
             size = 2
@@ -1311,10 +1345,18 @@ class _Run:
             log.debug("standard: generation over pages %d-%d failed (%s)", lo, hi, err.status_code)
             return None
         del prompt
-        return _entries(reply, index=True), truncated
+        found = _entries(reply, index=True)
+        if not found and not truncated and not _is_list_reply(reply):
+            log.debug("standard: the reply for pages %d-%d holds no list", lo, hi)
+            return None
+        return found, truncated
 
     def _no_toc(self, lo: int, hi: int) -> list[Node]:
+        """Flat entries for pages ``lo..hi``, group by group. A refused group is asked again in
+        halves; the pages that stay refused go to :attr:`unread`."""
         items: list[Node] = []
+        read: set[int] = set()
+        refused: set[int] = set()
         seen: set[tuple[Any, ...]] = set()
         groups = self._groups(lo, hi)
         halves: list[tuple[int, int]] = []  # a group cut short is asked again in halves
@@ -1328,6 +1370,15 @@ class _Run:
                 glo, ghi = group
             result = self._call(self._generate, glo, ghi, items)
             if result is None:
+                with self._lock:
+                    again = ghi > glo and self._refused < MAX_REFUSED_SPLITS
+                    self._refused += again
+                if again:
+                    mid = (glo + ghi) // 2
+                    halves.append((mid + 1, ghi))
+                    halves.append((glo, mid))
+                else:
+                    refused.update(range(glo, ghi + 1))
                 continue
             new, truncated = result
             if truncated and ghi > glo:
@@ -1335,6 +1386,7 @@ class _Run:
                 halves.append((mid + 1, ghi))
                 halves.append((glo, mid))
                 continue
+            read.update(range(glo, ghi + 1))
             for item in new:
                 idx = item["physical_index"]
                 if idx is not None and not (glo <= idx <= ghi and lo <= idx <= hi):
@@ -1344,6 +1396,9 @@ class _Run:
                     continue  # repeated from the overlap page
                 seen.add(key)
                 items.append(item)
+        with self._lock:
+            self.unread -= read
+            self.unread |= refused - read
         return items[:MAX_ITEMS]
 
     # ----------------------------------------------------------------- verification and fixes
@@ -1398,21 +1453,29 @@ class _Run:
 
     def _fix_one(self, title: str, lo: int, hi: int) -> tuple[int | None, bool] | None:
         """(new index, verified) for a wrongly placed entry; None when a call failed."""
-        if hi < lo:
-            return None, False
-        hi = self._window_end(lo, hi)
-        answer = self._ask_dict(
-            _FIX.format(title=_neutralize(title), doc=self._frame_pages(lo, hi))
-        )
-        if answer is None:
-            return None
-        idx = _marker(answer.get("physical_index"))
-        if idx is None or not lo <= idx <= hi:
-            return None, False
-        verified = self._check_title(title, idx)
-        if verified is None:
-            return None
-        return idx, verified
+        result: tuple[int | None, bool] = None, False
+        window = (lo, self._window_end(lo, hi)) if lo <= hi else None
+        asked = 0
+        while window is not None:
+            if self.cancel.is_set():
+                raise CallCancelled
+            a, b = window
+            answer = self._ask_dict(
+                _FIX.format(title=_neutralize(title), doc=self._frame_pages(a, b))
+            )
+            if answer is None:
+                return None
+            idx = _marker(answer.get("physical_index"))
+            if idx is not None and a <= idx <= b:
+                verified = self._check_title(title, idx)
+                if verified is None:
+                    return None
+                result = idx, verified
+                if verified:
+                    break
+            asked += 1
+            window = self._next_window(b + 1, hi, asked)
+        return result
 
     def _fix(self, items: list[Node], incorrect: list[int], lo: int, hi: int) -> None:
         """Re-locate wrongly placed entries between their nearest correct neighbours,
@@ -1542,6 +1605,7 @@ class _Run:
         items = [it for it in items if it.get("physical_index") is not None]
         if not items:
             log.warning("standard: no structure found; falling back to page ranges")
+            self.unread.update(range(1, self.n + 1))
             return self.page_chunks()
         if items[0]["physical_index"] > 1:
             items.insert(0, {"structure": "0", "title": "Preface", "physical_index": 1})
@@ -1657,6 +1721,7 @@ def build_tree(
     usage: Usage | None,
     cfg: IndexConfig,
     concurrency: int | None = None,
+    unread: set[int] | None = None,
 ) -> list[Node]:
     """Build a document's tree with the model (standard mode) and return it.
 
@@ -1673,6 +1738,10 @@ def build_tree(
     first fatal :class:`~glosa.errors.LLMError`, and the summary errors of
     :func:`glosa.summarize.summarize_tree`. When no structure passes verification,
     the verified entries are kept, or else the pages are grouped into ranges.
+
+    ``unread``, when given, receives the pages whose headings may be missing: the
+    model refused them (a failed call, or no list in the reply) even one page at a
+    time, or the tree is page ranges.
     """
     pages = _check_pages(page_texts)
     cfg = _check_cfg(cfg)
@@ -1705,6 +1774,8 @@ def build_tree(
         run.close(exc)
         raise
     run.close()
+    if unread is not None:
+        unread |= run.unread
 
     merge_tree(structure)
     write_node_id(structure)

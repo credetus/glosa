@@ -275,13 +275,18 @@ def parse_title(reply: Any) -> str:
 # --------------------------------------------------------------------------- page text
 
 
-def _join_capped(pieces: Iterable[str | None], limit: int) -> tuple[str, bool]:
-    """Concatenate pieces up to ``limit`` characters; returns (text, truncated)."""
+def _join_capped(
+    pieces: Iterable[str | None], limit: int, *, pages: bool = False
+) -> tuple[str, bool]:
+    """Join pieces (``pages``: each on a new line, as :func:`~glosa.tree.join_texts` does) up to
+    ``limit`` characters; returns (text, truncated)."""
     out: list[str] = []
     size = 0
     for piece in pieces:
         if not piece:
             continue
+        if pages and out and not out[-1].endswith("\n"):
+            piece = "\n" + piece
         if size + len(piece) > limit:
             out.append(piece[: limit - size])
             return "".join(out), True
@@ -330,7 +335,7 @@ def _intro_text(node: Node, pages: Sequence[str], max_pages: int, limit: int) ->
     if type(first) is not int or type(start) is not int or first <= start:
         return "", False
     end = min(first - 1, start + max_pages - 1)
-    return _join_capped(_page_range(pages, start, end), limit)
+    return _join_capped(_page_range(pages, start, end), limit, pages=True)
 
 
 def _heading_offset(page_text: str, node: Node | None) -> int | None:
@@ -380,7 +385,7 @@ def _leaf_text(
     if type(start) is not int or type(end) is not int:
         return "", False
     if index is None or not (1 <= start <= end <= len(pages)):
-        return _join_capped(_page_range(pages, start, end), limit)
+        return _join_capped(_page_range(pages, start, end), limit, pages=True)
     # the heading the leaf opens with: the topmost node it is the first leaf of
     top = index
     while top > 0 and _first_kid(nodes[top - 1]) is nodes[top]:
@@ -405,11 +410,11 @@ def _leaf_text(
     if start == end and cut_start is not None and cut_end is not None and cut_end <= cut_start:
         cut_start = cut_end = None
     if cut_start is None and cut_end is None:
-        return _join_capped(_page_range(pages, start, end), limit)
+        return _join_capped(_page_range(pages, start, end), limit, pages=True)
     if start == end:
         return _join_capped([first[cut_start or 0 : cut_end]], limit)
     middle = (pages[k] or "" for k in range(start, end - 1))
-    return _join_capped([first[cut_start or 0 :], *middle, last[:cut_end]], limit)
+    return _join_capped([first[cut_start or 0 :], *middle, last[:cut_end]], limit, pages=True)
 
 
 def leaf_own_text(

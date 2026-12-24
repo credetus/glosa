@@ -139,11 +139,12 @@ def test_own_pages():
 
 def test_own_text_and_join_pages():
     pages = ["p1 ", "p2 ", "p3 ", "p4 "]
-    assert T.join_pages(pages, 2, 3) == "p2 p3 "
-    assert T.join_pages(pages, 0, 9) == "p1 p2 p3 p4 "
+    assert T.join_pages(pages, 2, 3) == "p2 \np3 "
+    assert T.join_pages(pages, 0, 9) == "p1 \np2 \np3 \np4 "
+    assert T.join_pages(["a\n", "", "b", "c"], 1, 4) == "a\nb\nc"
     assert T.join_pages(pages, 5, 9) == ""
     assert T.own_text({"start_index": 2, "end_index": 4, "nodes": [{"start_index": 3}]}, pages) == (
-        "p2 p3 "
+        "p2 \np3 "
     )
     assert (
         T.own_text(

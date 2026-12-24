@@ -600,7 +600,7 @@ def page_block(prompt: str, n: int) -> str:
     return prompt.split(f"<page_{n}>\n", 1)[1].split(f"\n</page_{n}>", 1)[0]
 
 
-def test_expand_page_slice(mock_llm):
+def test_a_long_section_is_asked_about_in_several_prompts(mock_llm):
     pages = ["A" * 10_000 + "\n"] * 6
     tree = [{"title": "Big", "start_index": 1, "end_index": 6}]
     client = make_client(mock_llm)
@@ -610,12 +610,70 @@ def test_expand_page_slice(mock_llm):
     O.optimize_tree(
         deep(tree), pages, mode="full", llm=client, model="m", usage=None, expand_budget_chars=6000
     )
-    assert len(page_block(prompt_of(mock_llm.requests[-1]), 6)) == 1000  # budget // n_pages
-    asked = len(mock_llm.requests)
+    asked = [prompt_of(r) for r in mock_llm.requests[1:]]
+    assert [re.search(r"Pages: (\d+)-(\d+)", p).groups() for p in asked] == [
+        (str(n), str(n)) for n in range(1, 7)
+    ]
+    assert {len(page_block(p, n)) for n, p in enumerate(asked, 1)} == {O.PAGE_CHARS}
     O.optimize_tree(
         deep(tree), pages, mode="full", llm=client, model="m", usage=None, expand_budget_chars=1000
     )
-    assert len(mock_llm.requests) == asked  # under 200 characters a page: not asked at all
+    assert len(page_block(prompt_of(mock_llm.requests[-1]), 6)) == 1000
+
+
+def _book(n: int, chars: int = 5000) -> list[str]:
+    """Pages with one heading low on each."""
+    filler = "lorem ipsum dolor sit amet " * (chars // 27)
+    return [f"{filler}\nClause {p} Terms\nIts text.\n" for p in range(1, n + 1)]
+
+
+def _all_clauses(req):
+    prompt = prompt_of(req)
+    lo, hi = map(int, re.search(r"Pages: (\d+)-(\d+)", prompt).groups())
+    shown = [n for n in range(lo, hi + 1) if f"Clause {n} Terms" in page_block(prompt, n)]
+    return reply({"subsections": [{"title": f"Clause {n} Terms", "page": n} for n in shown]})
+
+
+@pytest.mark.parametrize("n", [40, 80])
+def test_headings_low_on_the_pages_of_a_long_section_are_found(mock_llm, n):
+    tree = [{"title": "Contract", "start_index": 1, "end_index": n}]
+    mock_llm.default = _all_clauses
+    unread: set[int] = set()
+    O.optimize_tree(
+        tree, _book(n), mode="full", llm=make_client(mock_llm), model="m", usage=None, unread=unread
+    )
+    titles = [x["title"] for x in T.iter_nodes(tree)]
+    assert [t for t in titles if t.startswith("Clause")] == [f"Clause {p} Terms" for p in range(1, n + 1)]
+    assert max(len(prompt_of(r)) for r in mock_llm.requests) < O.EXPAND_BUDGET_CHARS + 5000
+    assert unread == set()
+
+
+def test_a_refused_part_of_a_long_section_loses_only_its_headings(mock_llm):
+    def answer(req):
+        return {"status": 400, "json": {"error": {"message": "refused"}}} if "Clause 25 " in prompt_of(req) else _all_clauses(req)
+
+    mock_llm.default = answer
+    tree = [{"title": "Contract", "start_index": 1, "end_index": 40}]
+    unread: set[int] = set()
+    O.optimize_tree(
+        tree, _book(40), mode="full", llm=make_client(mock_llm), model="m", usage=None, unread=unread
+    )
+    titles = {x["title"] for x in T.iter_nodes(tree)}
+    assert 25 in unread and len(unread) <= 20  # one prompt's pages
+    assert 0 < len({p for p in range(1, 41) if f"Clause {p} Terms" not in titles} & unread) < 20
+    assert all(f"Clause {p} Terms" in titles for p in range(1, 41) if p not in unread)
+
+
+def test_the_prompts_for_one_section_are_capped(mock_llm, monkeypatch):
+    monkeypatch.setattr(O, "MAX_EXPAND_WINDOWS", 2)
+    mock_llm.default = lambda req: reply({"subsections": []})
+    unread: set[int] = set()
+    O.optimize_tree(
+        [{"title": "Contract", "start_index": 1, "end_index": 60}], _book(60), mode="full",
+        llm=make_client(mock_llm), model="m", usage=None, unread=unread,
+    )
+    assert len(mock_llm.requests) == 2
+    assert unread == set(range(min(unread), 61)) and 30 < min(unread) < 45
 
 
 # --------------------------------------------------------------------------- driver
@@ -690,12 +748,13 @@ class ChainLLM:
     """Proposes one heading two pages into every section: each level nests one deeper."""
 
     def __init__(self) -> None:
-        self.calls = 0
+        self.sections: set[int] = set()
 
     def complete_text(self, prompt, *, model, usage=None, reasoning_effort=None):
-        self.calls += 1
         start, end = map(int, re.search(r"Pages: (\d+)-(\d+)", prompt).groups())
-        if end - start < 4:
+        first = int(re.search(r"<section_title>Heading (\d+)", prompt).group(1))
+        self.sections.add(first)
+        if end - start < 4 or start != first:  # a long section's later pages are asked apart
             return json.dumps({"subsections": []})
         return json.dumps({"subsections": [{"title": f"Heading {start + 2}", "page": start + 2}]})
 
@@ -709,7 +768,7 @@ def test_expand_never_nests_past_the_depth_cap():
     llm = ChainLLM()
     O.optimize_tree(tree, pages, mode="full", llm=llm, model="m", usage=None, concurrency=2)
     assert T.max_depth(tree) == T.MAX_DEPTH
-    assert llm.calls == T.MAX_DEPTH - 1  # the deepest node was not even asked
+    assert len(llm.sections) == T.MAX_DEPTH - 1  # the deepest node was not even asked
     deepest = max(T.iter_with_depth(tree), key=lambda pair: pair[1])
     assert deepest[1] == T.MAX_DEPTH - 1
     # the result is usable downstream: output shaping and a summary pass walk it all

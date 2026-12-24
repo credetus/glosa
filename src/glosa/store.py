@@ -125,6 +125,7 @@ INFO_KEYS = (
     "failed_pages",
     "image_pages",
     "truncated_pages",
+    "pages_without_headings",
     "damaged_streams",
     "indexed_by",
 )

@@ -258,7 +258,7 @@ def test_get_tree_shapes(client: GlosaClient, v3: dict) -> None:
     # A leaf's own text is its pages, concatenated.
     leaf = next(n for n in nodes if not n.get("nodes"))
     pages = client.get_page_content(v3["doc_id"], (leaf["start_index"], leaf["end_index"]))
-    assert leaf["text"] == "".join(p["text"] for p in pages)
+    assert leaf["text"] == "\n".join(p["text"] for p in pages)
     with pytest.raises(NotFoundError):
         client.get_tree("gl-" + "1" * 32, include_text=True)
 
