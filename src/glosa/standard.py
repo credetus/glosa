@@ -1043,13 +1043,22 @@ class _Run:
         """(TOC text, its 0-based pages, whether it carries page numbers)."""
         limit = self.cfg.toc_check_page_num
         detected: dict[int, Future[Any]] = {}
+        ended = Finished()
 
         def is_toc(i: int) -> bool:
             # fetch the answers a few pages ahead; they are consumed in page order
             stop = min(self.n, limit, i + self.concurrency) if i < limit else i + 1
             for j in range(i, max(stop, i + 1)):
                 if j not in detected:
-                    detected[j] = self._submit(self._detect_toc_page, j)
+                    detected[j] = ended.watch(self._submit(self._detect_toc_page, j))
+            try:
+                while not detected[i].done():
+                    for fut in ended.wait():
+                        if not fut.cancelled() and (exc := fut.exception()) is not None:
+                            raise exc  # a page ahead: the run is over, whatever page i says
+            except BaseException as exc:
+                self._abort(exc)
+                raise
             return bool(self._result(detected[i]))
 
         def scan(start: int) -> list[int]:

@@ -221,7 +221,9 @@ def shutdown_pool(pool: ThreadPoolExecutor, exc: BaseException | None, llm: Any 
     else (an interrupt, or an exception a signal handler raised, such as a task
     queue's time limit) it returns at once.
     """
-    if exc is not None and hasattr(llm, "cancel"):
+    from .llm.http import RunClient
+
+    if exc is not None and isinstance(llm, RunClient):
         llm.cancel()
     pool.shutdown(wait=exc is None or isinstance(exc, GlosaError), cancel_futures=True)
 

@@ -18,6 +18,8 @@ import json
 import logging
 import math
 import os
+import signal
+import threading
 import warnings
 from collections.abc import Mapping, MutableSequence, Sequence
 from typing import TYPE_CHECKING, Any
@@ -201,6 +203,14 @@ def _warn_about(info: Mapping[str, Any], n_pages: int) -> None:
 # --------------------------------------------------------------------------- modes
 
 
+def _expects_signals() -> bool:
+    """Whether a signal other than Ctrl-C runs Python code on this thread."""
+    if threading.current_thread() is not threading.main_thread():
+        return False
+    usual = (None, signal.SIG_DFL, signal.SIG_IGN, signal.default_int_handler)
+    return any(signal.getsignal(number) not in usual for number in signal.valid_signals())
+
+
 def _flash(
     path: str,
     *,
@@ -246,9 +256,14 @@ def _flash(
         toc_source = "unreadable"  # glyphs, but none that maps to text
     del result
     # Collect the layout graph's leftover cycles, so its memory is released before the
-    # model phase. On a worker: a signal that arrives during a collection is delivered
-    # inside whatever weakref callback runs next, where Python drops the exception.
-    call_on_worker(gc.collect, None)
+    # model phase. On a worker when a signal may arrive here: during a collection it is
+    # delivered inside whatever weakref callback runs next, where Python drops the exception.
+    # Otherwise on this thread: the caller's own garbage goes too, and some of it must be
+    # freed where it was made (tkinter ends the process if not).
+    if _expects_signals():
+        call_on_worker(gc.collect, None)
+    else:
+        gc.collect()
     reason = flash_rejection_reason(structure, toc_source)
     if reason is not None:
         raise DocumentRejected(

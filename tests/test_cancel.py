@@ -1,7 +1,9 @@
 """Ending a run early: a foreign exception (a time limit) or a fatal error must not wait for the model."""
 
+import contextlib
 import gc
 import signal
+import socket
 import sys
 import threading
 import time
@@ -311,6 +313,194 @@ def test_a_handlers_timeout_is_told_from_the_networks(handler):
         raise TimeoutError("timed out")
 
     reraise_caller_timeout(_network_error(network))  # returns: it is retried as before
+
+
+def test_only_the_calls_own_timeout_is_looked_at():
+    """The caller may ask the model while handling an older time limit of their own."""
+
+    def limit(signum=14, frame=None):
+        raise TimeoutError("an older limit")
+
+    def failed(kind):
+        try:
+            limit(14, sys._getframe())
+        except TimeoutError:
+            try:
+                raise kind("lost")
+            except httpx.TransportError as exc:
+                return exc
+
+    for kind in (httpx.ReadError, httpx.ConnectError, httpx.RemoteProtocolError):
+        assert isinstance(failed(kind).__context__, TimeoutError)
+        reraise_caller_timeout(failed(kind), early=True)  # returns
+
+
+def test_a_chat_started_while_handling_an_older_limit_is_retried(mock_llm):
+    mock_llm.enqueue({"close": True})
+    mock_llm.default = plausible_reply
+    client = LLMClient(Backend.from_value(mock_llm.backend()), sleep=lambda s: None)
+    first, second = ValueError("first"), KeyError("second")
+    first.__cause__, second.__cause__ = second, first  # and its causes go round in a circle
+    try:
+        try:
+            raise first
+        except ValueError:
+            raise TimeoutError("an older limit") from first
+    except TimeoutError:
+        assert client.complete(MSGS, model="m").content
+    assert len(mock_llm.requests) == 2
+
+
+def test_a_timeout_sooner_than_the_networks_is_the_callers():
+    def raised(*args):
+        def anywhere():  # nothing on the stack tells whose it is
+            raise TimeoutError(*args)
+
+        return _network_error(anywhere)
+
+    reraise_caller_timeout(raised("timed out"))
+    reraise_caller_timeout(raised(110, "Connection timed out"), early=True)  # the system's own
+    with pytest.raises(TimeoutError, match="time is up"):
+        reraise_caller_timeout(raised("time is up"), early=True)
+
+
+def _handler_without_a_trace(*args):
+    args = None  # noqa: F841 - the frame is gone, too
+    raise TimeoutError("time is up")
+
+
+@pytest.mark.skipif(not hasattr(signal, "setitimer"), reason="needs signal.setitimer")
+@pytest.mark.parametrize("where", ["answer", "error body"])
+def test_a_limit_is_kept_wherever_the_client_is_reading(where):
+    head = {
+        "answer": b"HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 100\r\n\r\n{",
+        "error body": b"HTTP/1.1 503 Busy\r\ncontent-length: 100\r\n\r\npart",
+    }[where]
+    accepted = []
+    with socket.create_server(("127.0.0.1", 0)) as server:
+
+        def serve():
+            with contextlib.suppress(OSError):
+                while True:
+                    conn, _ = server.accept()
+                    accepted.append(conn)
+                    conn.recv(65536)
+                    conn.sendall(head)
+
+        threading.Thread(target=serve, daemon=True).start()
+        backend = {"base_url": f"http://127.0.0.1:{server.getsockname()[1]}/v1", "api_key": "k"}
+        client = LLMClient(Backend.from_value(backend), sleep=lambda s: None)
+        before = signal.signal(signal.SIGALRM, _handler_without_a_trace)
+        try:
+            signal.setitimer(signal.ITIMER_REAL, 0.3)
+            with pytest.raises(TimeoutError, match="time is up"):
+                client.complete(MSGS, model="m")
+        finally:
+            signal.setitimer(signal.ITIMER_REAL, 0)
+            signal.signal(signal.SIGALRM, before)
+            client.close()
+    assert len(accepted) == 1  # not sent again
+    accepted[0].close()
+
+
+def test_the_wait_before_a_retry_can_be_interrupted(mock_llm, monkeypatch):
+    """On Windows, Ctrl-C ends time.sleep and not the wait for an event."""
+    mock_llm.enqueue({"status": 503, "headers": {"retry-after": "0.05"}, "json": {}})
+    mock_llm.default = plausible_reply
+    client = LLMClient(Backend.from_value(mock_llm.backend()))
+    assert client._sleep is time.sleep
+    monkeypatch.setattr(client._cancelled, "wait", lambda seconds: pytest.fail("not interruptible"))
+    assert client.complete(MSGS, model="m").content and len(mock_llm.requests) == 2
+
+
+def test_a_socket_error_after_a_cancel_is_the_cancel(mock_llm, monkeypatch):
+    run = LLMClient(Backend.from_value(mock_llm.backend())).scoped()
+
+    def closed(self, call, usage):
+        if calls.pop():
+            self.cancel()
+        raise OSError(10038, "not a socket")
+
+    calls = [True, False]
+    monkeypatch.setattr(RunClient, "_complete", closed)
+    with pytest.raises(OSError):
+        run.complete(MSGS, model="m")
+    with pytest.raises(CallCancelled):
+        run.complete(MSGS, model="m")
+
+
+def test_a_users_own_client_is_never_cancelled(tmp_path):
+    from glosa.markdown import md_to_tree
+
+    class Own:
+        def complete_text(self, prompt, *, model, **kwargs):
+            raise LLMError("bad key", status_code=401)
+
+        def cancel(self, request_id):
+            raise AssertionError("not glosa's to call")
+
+    path = tmp_path / "a.md"
+    path.write_text("".join(f"# H{i}\n" + f"word{i} " * 300 + "\n" for i in range(6)), encoding="utf-8")
+    with pytest.raises(LLMError, match="bad key"):
+        md_to_tree(str(path), llm=Own(), model="m", if_add_node_summary=True)
+
+
+def test_a_fatal_error_on_a_page_ahead_does_not_wait(mock_llm):
+    """The table of contents is looked for a few pages ahead, and page 1's answer hangs."""
+    release = threading.Event()
+
+    def answer(req):
+        if "PAGE-ONE" in req["json"]["messages"][-1]["content"]:
+            release.wait(20)
+            return plausible_reply(req)
+        return {"status": 401, "json": {"error": {"message": "bad key"}}}
+
+    mock_llm.default = answer
+    pages = ["PAGE-ONE " * 60, *(f"text of page {i} " * 60 for i in range(2, 20))]
+    started = time.monotonic()
+    try:
+        with pytest.raises(LLMError, match="bad key"), S.run_scope(LLMClient(Backend.from_value(mock_llm.backend()))) as llm:
+            ST.build_tree(pages, llm=llm, model="m", usage=None, cfg=IndexConfig())
+        assert time.monotonic() - started < 5
+    finally:
+        release.set()
+
+
+class _Freed:
+    """Garbage of the caller's in a cycle; notes the thread that frees it."""
+
+    threads: list = []
+
+    def __init__(self):
+        self.me = self
+
+    def __del__(self):
+        self.threads.append(threading.current_thread())
+
+
+@pytest.mark.parametrize("handler", [False, True])
+def test_the_callers_garbage_is_freed_on_its_own_thread(mock_llm, tmp_path, make_pdf_for_limits, handler):
+    """tkinter ends the process otherwise. Not when the caller has a signal handler: what that
+    raises during a collection would be lost."""
+    mock_llm.default = plausible_reply
+    client = LLMClient(Backend.from_value(mock_llm.backend()))
+    number = signal.SIGTERM
+    before = signal.getsignal(number)
+    if handler:
+        signal.signal(number, lambda *args: None)
+    gc.disable()  # only the collection that glosa asks for
+    try:
+        garbage = _Freed()
+        gc.collect()  # it has been around for a while
+        _Freed.threads.clear()
+        del garbage
+        submit_document(make_pdf_for_limits, mode="flash", store=DocStore(str(tmp_path / "lib")), llm=client,
+                        cfg=IndexConfig(model="m"), limits=Limits())
+        freed = list(_Freed.threads)
+    finally:
+        gc.enable()
+        signal.signal(number, before)
+    assert len(freed) == 1 and (freed[0] is not threading.main_thread()) == handler
 
 
 @pytest.mark.skipif(not hasattr(signal, "setitimer"), reason="needs signal.setitimer")

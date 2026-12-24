@@ -31,7 +31,14 @@ from urllib.parse import parse_qsl, urlsplit, urlunsplit
 
 from .._version import __version__
 from ..config import DEFAULT_LIMITS, RESERVED_BODY_KEYS, Backend, Limits, validate_base_url
-from ..errors import CallCancelled, ConfigError, GlosaError, InvalidInputError, LLMError
+from ..errors import (
+    CallCancelled,
+    ConfigError,
+    GlosaError,
+    InvalidInputError,
+    LLMError,
+    is_foreign,
+)
 from ..text import scrub_surrogates
 from . import retry as _retry
 from .json import loads_bounded
@@ -382,11 +389,18 @@ class LLMClient:
             raise CallCancelled("the run was cancelled")
 
     def _pause(self, seconds: float) -> None:
-        """The wait before a retry; a cancel ends it."""
-        if self._sleep is time.sleep:
-            self._cancelled.wait(seconds)
-        else:
-            self._sleep(seconds)
+        """The wait before a retry."""
+        self._sleep(seconds)
+
+    def _reraise_caller_timeout(self, call: _Call, exc: BaseException) -> None:
+        """See :func:`~glosa.llm.retry.reraise_caller_timeout`."""
+        import httpx
+
+        limit = min(self._backend.timeout, self._total_timeout)
+        if isinstance(exc, httpx.ConnectTimeout):
+            limit = self._backend.connect_timeout
+        waited = time.monotonic() - (call.deadline - self._total_timeout)
+        _retry.reraise_caller_timeout(exc, early=waited < 0.9 * limit)
 
     @staticmethod
     def _secret_values(keys: Sequence[str], header_values: Sequence[str]) -> tuple[str, ...]:
@@ -673,7 +687,7 @@ class LLMClient:
                 call.deadline = time.monotonic() + self._total_timeout
                 resp = client.send(request, stream=True)
             except httpx.TransportError as exc:
-                _retry.reraise_caller_timeout(exc)
+                self._reraise_caller_timeout(call, exc)
                 failure = (type(exc).__name__, str(exc), _retry.exception_retryable(exc))
             except httpx.HTTPError as exc:  # e.g. an invalid URL: not retryable
                 failure = (type(exc).__name__, str(exc), False)
@@ -831,7 +845,8 @@ class LLMClient:
                 yield piece
 
     def _read_error_body(self, resp: httpx.Response, call: _Call) -> bytes:
-        """The first :data:`ERROR_BODY_BYTES` of an error body (best effort: never raises)."""
+        """The first :data:`ERROR_BODY_BYTES` of an error body (best effort: only a caller's
+        own exception is raised)."""
         import httpx
 
         buf = bytearray()
@@ -840,8 +855,9 @@ class LLMClient:
                 buf += piece[: ERROR_BODY_BYTES - len(buf)]
                 if len(buf) >= ERROR_BODY_BYTES:
                     break
-        except (httpx.HTTPError, ResponseError):
-            pass  # an unsupported coding, a corrupt body or the deadline: keep what was read
+        except (httpx.HTTPError, ResponseError) as exc:
+            # An unsupported coding, a corrupt body or the deadline: keep what was read.
+            self._reraise_caller_timeout(call, exc)
         return bytes(buf)
 
     def _read_capped(self, resp: httpx.Response, call: _Call) -> bytearray:
@@ -957,7 +973,7 @@ class LLMClient:
             except ResponseError as err:
                 failure = (err.kind, err.detail, err.status_code, err.retryable, err.soft)
             except httpx.TransportError as exc:
-                _retry.reraise_caller_timeout(exc)
+                self._reraise_caller_timeout(call, exc)
                 failure = (
                     type(exc).__name__,
                     str(exc),
@@ -1081,12 +1097,24 @@ class RunClient(LLMClient):
             self._active += 1
         try:
             return super().complete(*args, **kwargs)
+        except OSError as exc:  # on Windows, from a socket that cancel() shut down
+            if is_foreign(exc):
+                raise
+            self._check_cancelled()
+            raise
         finally:
             with self._lock:
                 self._active -= 1
                 last = self._cancelled.is_set() and not self._active
             if last:
                 self.close()
+
+    def _pause(self, seconds: float) -> None:
+        """The wait before a retry; a cancel ends it."""
+        if self._sleep is time.sleep:
+            self._cancelled.wait(seconds)
+        else:
+            self._sleep(seconds)
 
     def cancel(self) -> None:
         """End every call of this run, for good (idempotent, thread-safe)."""
@@ -1274,7 +1302,7 @@ class StreamHandle:
                 if self._closed:
                     return
                 if isinstance(exc, httpx.TransportError):
-                    _retry.reraise_caller_timeout(exc)
+                    client._reraise_caller_timeout(call, exc)
                     failure = (
                         type(exc).__name__,
                         str(exc),
