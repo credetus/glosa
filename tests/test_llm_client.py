@@ -1201,9 +1201,9 @@ def test_stream_read_timeout_before_first_event_is_retried(mock_llm):
 
 
 def test_stream_read_timeout_after_first_event_raises(mock_llm):
-    client, sleeps = make(mock_llm, backend=mock_llm.backend(timeout=0.4))
+    client, sleeps = make(mock_llm, backend=mock_llm.backend(timeout=1.0))  # also for the first
     pieces = sse_chunks("a", "b")[1:]  # the first item is already a content event
-    mock_llm.enqueue({"sse": pieces, "chunk_delay": 1.5})
+    mock_llm.enqueue({"sse": pieces, "chunk_delay": 2.5})
     h = client.stream(MSGS, model="m")
     assert next(h)["text"] == "a"
     with pytest.raises(LLMError) as ei:

@@ -116,6 +116,75 @@ _SCHEMA = (
 # never closes (and so never releases the locks of) the parent's handles.
 _FORK_ORPHANS: list[sqlite3.Connection] = []
 
+
+
+class _ForkGate:
+    """Lets the process fork only while no thread is inside SQLite or has a connection open.
+
+    SQLite keeps its mutexes and its record of the locks it holds in the process. A child forked
+    in the middle of another thread's call inherits both as they are, for good: it hangs, finds
+    the store busy, or shares the file without locking it, which loses documents.
+    """
+
+    WAIT = 30.0  # seconds a fork waits for calls under way; then it goes on
+
+    def __init__(self) -> None:
+        self.cond = threading.Condition(threading.Lock())
+        self.busy: dict[int, int] = {}  # thread -> nested calls
+        self.pinned: dict[int, sqlite3.Connection] = {}  # session connections of every thread
+        self.forking: int | None = None
+        self.epoch = 0  # bumped when the pinned connections are closed for a fork
+
+    def __enter__(self) -> None:
+        me = threading.get_ident()
+        with self.cond:
+            while self.forking not in (None, me) and me not in self.busy:
+                self.cond.wait()
+            self.busy[me] = self.busy.get(me, 0) + 1
+
+    def __exit__(self, *exc: object) -> None:
+        me = threading.get_ident()
+        with self.cond:
+            self.busy[me] -= 1
+            if not self.busy[me]:
+                del self.busy[me]
+                self.cond.notify_all()
+
+    def before(self) -> None:
+        me = threading.get_ident()
+        deadline = time.monotonic() + self.WAIT
+        with self.cond:
+            while self.forking is not None:
+                self.cond.wait()
+            self.forking = me
+            while any(t != me for t in self.busy) and time.monotonic() < deadline:
+                self.cond.wait(deadline - time.monotonic())
+            if not self.busy:
+                self.epoch += 1
+                while self.pinned:
+                    self.pinned.popitem()[1].close()
+
+    def after_in_parent(self) -> None:
+        with self.cond:
+            self.forking = None
+            self.cond.notify_all()
+
+    def after_in_child(self) -> None:
+        me = threading.get_ident()
+        self.cond = threading.Condition(threading.Lock())
+        self.busy = {me: self.busy[me]} if me in self.busy else {}
+        self.pinned = {}
+        self.forking = None
+
+
+_FORK_GATE = _ForkGate()
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(
+        before=_FORK_GATE.before,
+        after_in_parent=_FORK_GATE.after_in_parent,
+        after_in_child=_FORK_GATE.after_in_child,
+    )
+
 _DOC_COLUMNS = "id, name, description, created_at, page_count, mode, toc_source, metadata"
 #: What indexing found out about a document, kept as JSON in ``documents.info`` and part
 #: of its record (``get_document`` only). None where the version that stored the
@@ -427,6 +496,7 @@ class DocStore:
         created_at = _utc_now_iso() if created_at is None else _name_arg(created_at, "created_at")
         rows = _PageRows(doc_id, pages)
         with self._write() as conn:
+            self._has_info = False  # the file may have been replaced by an older library
             if self._info_column(conn) == "NULL":
                 conn.execute("ALTER TABLE documents ADD COLUMN info TEXT")
             final_name = self._unique_name(conn, name)
@@ -455,7 +525,9 @@ class DocStore:
     def delete_document(self, doc_id: object) -> bool:
         """Delete a document with its pages and tree. Returns False if it did not exist."""
         doc_id = validate_doc_id(doc_id)
-        if not self._ensure(create=False):
+        with _FORK_GATE:
+            exists = self._ensure(create=False)
+        if not exists:
             return False
         with self._write() as conn:
             deleted = conn.execute("DELETE FROM documents WHERE id = ?", (doc_id,)).rowcount > 0
@@ -819,6 +891,7 @@ class DocStore:
             timeout=_BUSY_TIMEOUT_MS / 1000,
             isolation_level=None,
             cached_statements=16,
+            check_same_thread=False,  # a fork closes idle session connections, see _ForkGate
         )
         try:
             for pragma in _CONNECTION_PRAGMAS:
@@ -835,12 +908,19 @@ class DocStore:
         if conn is None:
             return
         if getattr(local, "pid", None) == os.getpid():
-            conn.close()
+            with _FORK_GATE:
+                _FORK_GATE.pinned.pop(id(conn), None)
+                conn.close()
         else:  # inherited through fork(): never close the parent's connection here
             _FORK_ORPHANS.append(conn)
 
     @contextmanager
     def _connect(self, *, create: bool) -> Iterator[sqlite3.Connection | None]:
+        with _FORK_GATE, self._connection(create=create) as conn:
+            yield conn
+
+    @contextmanager
+    def _connection(self, *, create: bool) -> Iterator[sqlite3.Connection | None]:
         """A connection for one call, or None when the store does not exist and ``create`` is False.
 
         Outside a session the connection is closed afterwards; inside one it is
@@ -858,6 +938,7 @@ class DocStore:
             if conn is not None and (
                 getattr(local, "pid", None) != os.getpid()
                 or getattr(local, "gen", None) != self._gen
+                or getattr(local, "epoch", None) != _FORK_GATE.epoch
             ):
                 self._drop_session_conn()  # forked, or the database file was re-created
                 conn = None
@@ -869,6 +950,8 @@ class DocStore:
                 raise self._error(exc) from exc
             if pinned:
                 local.conn, local.pid, local.gen = conn, os.getpid(), self._gen
+                local.epoch = _FORK_GATE.epoch
+                _FORK_GATE.pinned[id(conn)] = conn
         failed = False
         try:
             yield conn

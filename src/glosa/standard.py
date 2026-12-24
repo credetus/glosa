@@ -636,6 +636,10 @@ def _is_list_reply(text: str) -> bool:
     object or numbers in brackets."""
     value = parse_json(text) if text else None
     if isinstance(value, dict):
+        if "error" not in value and (
+            all(v is None for v in value.values()) or any(v == [] for v in value.values())
+        ):
+            return True  # "none", under whatever name
         value = _inner_list(value)
     return isinstance(value, list) and (not value or any(isinstance(v, dict) for v in value))
 
@@ -852,12 +856,6 @@ def _in_page_order(found: Sequence[tuple[int, int, int]]) -> dict[int, int]:
     return dict(max(chains, key=lambda c: (c[0], -c[1]))[2]) if chains else {}
 
 
-def _windows_each(entries: int) -> int:
-    """How many windows each of ``entries`` searched at the same time may have. A fixed share,
-    so that the result does not depend on which reply comes first."""
-    return 1 + min(MAX_WINDOWS - 1, MAX_EXTRA_WINDOWS // entries)
-
-
 class _Run:
     """One build_tree run: the pages, the pool and the pipeline steps."""
 
@@ -895,6 +893,7 @@ class _Run:
         self.unread: set[int] = set()  # pages whose headings may be missing from the tree
         # Per split range: its first and last page, and those of its pages that are unread.
         self._splits: list[tuple[int, int, set[int]]] = []
+        self._placed: set[tuple[str, int]] = set()  # the whole document's entries, with their pages
 
     def close(self, exc: BaseException | None = None) -> None:
         """Stop the run's pool: queued work is dropped and, after a failure, the calls in
@@ -1005,6 +1004,40 @@ class _Run:
         end = bisect.bisect_right(self.cum, self.cum[lo - 1] + budget, lo, hi + 1) - 1
         return max(lo, min(hi, end))
 
+    def _in_windows(
+        self, step: Callable[..., Any], jobs: Sequence[tuple[dict[str, Any] | str, int, int]]
+    ) -> list[Any]:
+        """The results of ``step(subject, first page, page to go on from, last page, windows)``
+        for the jobs (subject, first page, last page). Every job gets its first window; then
+        the further ones are shared out in the jobs' order among those not finished, round by
+        round, so that the result does not depend on which reply comes first. ``step`` returns
+        its result, how many windows it used and the page to go on from (None: finished)."""
+        results: list[Any] = [None] * len(jobs)
+        at: list[int | None] = [lo for _, lo, _ in jobs]  # None: finished
+        asked = [0] * len(jobs)
+        extra = MAX_EXTRA_WINDOWS
+        shares = [(i, 1) for i in range(len(jobs))]
+        while shares:
+            answers = self._map(
+                step, [(jobs[i][0], jobs[i][1], at[i], jobs[i][2], share) for i, share in shares]
+            )
+            for (i, share), (result, used, go_on) in zip(shares, answers):
+                if asked[i]:
+                    extra += share - used  # not needed after all
+                asked[i] += used
+                results[i] = result
+                at[i] = go_on if go_on is not None and go_on <= jobs[i][2] else None
+            shares = []
+            for i, (_, _, hi) in enumerate(jobs):
+                lo = at[i]
+                if lo is None:
+                    continue
+                share = min(extra, sum(1 for _ in self._search(lo, hi, MAX_WINDOWS - asked[i])))
+                if share > 0:
+                    extra -= share
+                    shares.append((i, share))
+        return results
+
     def _search(self, lo: int, hi: int, windows: int) -> Iterator[tuple[int, int]]:
         """Pages ``lo..hi`` as at most ``windows`` windows, one after the other."""
         while lo <= hi and windows > 0:
@@ -1033,7 +1066,7 @@ class _Run:
         for index in toc_pages:
             text = self.pages[index] or ""
             if size + len(text) > TOC_MAX_CHARS:
-                parts.append(text[: TOC_MAX_CHARS - size])
+                parts.append(text[: max(0, TOC_MAX_CHARS - size)])
                 break
             parts.append(text)
             size += len(text) + 1
@@ -1199,7 +1232,10 @@ class _Run:
                 item["physical_index"] = None
         return found
 
-    def _locate_one(self, item: Node, lo: int, hi: int, windows: int) -> int | None:
+    def _locate_one(
+        self, item: Node, first: int, lo: int, hi: int, windows: int
+    ) -> tuple[int | None, int, int | None]:
+        used = 0
         for a, b in self._search(lo, hi, windows):
             prompt = _FILL.format(doc=self._frame_pages(a, b), structure=_frame(_dumps(item)))
             try:
@@ -1209,11 +1245,12 @@ class _Run:
                     raise
                 reply = ""
             del prompt
+            used, lo = used + 1, b + 1
             found = _entries(reply, index=True)
             idx = found[0]["physical_index"] if found else None
             if idx is not None and a <= idx <= b:
-                return idx
-        return None
+                return idx, used, None
+        return None, used, lo
 
     def _locate_missing(self, entries: list[Node]) -> None:
         """Locate, in parallel, each entry that has no physical_index yet, in the
@@ -1241,15 +1278,10 @@ class _Run:
             jobs.append((i, lo, hi))
         if not jobs:
             return
-        results = self._map(
+        results = self._in_windows(
             self._locate_one,
             [
-                (
-                    {"structure": entries[i]["structure"], "title": entries[i]["title"]},
-                    lo,
-                    hi,
-                    _windows_each(len(jobs)),
-                )
+                ({"structure": entries[i]["structure"], "title": entries[i]["title"]}, lo, hi)
                 for i, lo, hi in jobs
             ],
         )
@@ -1483,26 +1515,28 @@ class _Run:
         return _Verdict(accuracy, incorrect, correct, True)
 
     def _fix_one(
-        self, title: str, lo: int, hi: int, windows: int
-    ) -> tuple[int | None, bool, bool] | None:
-        """(new index, verified, found past the first window) for a wrongly placed entry;
-        None when a call failed."""
-        result: tuple[int | None, bool, bool] = None, False, False
+        self, title: str, first: int, lo: int, hi: int, windows: int
+    ) -> tuple[tuple[int | None, bool, bool] | None, int, int | None]:
+        """(new index, verified, found past the first window) for a wrongly placed entry, None
+        when a call failed; the windows used, and the page to go on from."""
+        result: tuple[int | None, bool, bool] | None = None
+        used = 0
         for a, b in self._search(lo, hi, windows):
+            used, lo = used + 1, b + 1
             answer = self._ask_dict(
                 _FIX.format(title=_neutralize(title), doc=self._frame_pages(a, b))
             )
             if answer is None:
-                return None
+                return None, used, None
             idx = _marker(answer.get("physical_index"))
             if idx is not None and a <= idx <= b:
                 verified = self._check_title(title, idx)
                 if verified is None:
-                    return None
-                result = idx, verified, a > lo
+                    return None, used, None
+                result = idx, verified, a > first
                 if verified:
-                    break
-        return result
+                    return result, used, None
+        return result or (None, False, False), used, lo
 
     def _fix(self, items: list[Node], incorrect: list[int], lo: int, hi: int) -> None:
         """Re-locate wrongly placed entries between their nearest correct neighbours,
@@ -1526,9 +1560,8 @@ class _Run:
                 if i not in excluded and items[i].get("physical_index") is not None:
                     last = items[i]["physical_index"]
             jobs = [(i, max(lo, prev[i]), min(hi, nxt[i])) for i in bad]
-            windows = _windows_each(len(jobs))
-            results = self._map(
-                self._fix_one, [(items[i]["title"], a, b, windows) for i, a, b in jobs]
+            results = self._in_windows(
+                self._fix_one, [(items[i]["title"], a, b) for i, a, b in jobs]
             )
             bad = []
             unsure = set(excluded)  # entries whose index says nothing about their neighbours'
@@ -1673,6 +1706,7 @@ class _Run:
         if items[0]["physical_index"] > 1:
             items.insert(0, {"structure": "0", "title": "Preface", "physical_index": 1})
         self._appear_start(items[1:])  # the first entry's answer is never used
+        self._placed = {(it["title"], it["physical_index"]) for it in items}
         tree = add_intro_nodes(post_processing(items, self.n))
         self._split_large(tree)
         self.unread.update(refused)
@@ -1694,7 +1728,11 @@ class _Run:
         except _ProcessingFailed as failed:
             log.debug("standard: pages %d-%d could not be split; kept as one node", start, end)
             # Headings other than the node's own were found, and are given up here.
-            given_up = any(item["title"] not in own for item in failed.items or ())
+            given_up = any(
+                item["title"] not in own
+                and (item["title"], item["physical_index"]) not in self._placed
+                for item in failed.items or ()
+            )
             self._splits.append(
                 (start, end, set(range(start, end + 1)) if given_up else failed.refused)
             )

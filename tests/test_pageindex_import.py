@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import threading
 from pathlib import Path
 
 import pytest
@@ -99,6 +101,8 @@ def test_import_keeps_everything_and_is_repeatable(client: GlosaClient, tmp_path
         {"pageNum": 7},
         {"status": "processing"},
         {"createdAt": "yesterday"},
+        {"createdAt": "0001-01-01T00:00:00+14:00"},
+        {"createdAt": "9999-12-31T23:59:59-14:00"},
         {"id": "pi-x"},
         {"metadata": {"a": "x" * 70_000}},
     ],
@@ -112,6 +116,66 @@ def test_one_bad_document_is_reported_and_does_not_stop_the_others(
     assert [d["source_id"] for d in out["imported"]] == [ID]
     assert [d["source_id"] for d in out["failed"]] == [bad] and out["failed"][0]["error"]
     assert client.list_documents()["total"] == 1
+
+
+def test_a_page_that_is_cut_is_named(store_dir: Path, tmp_path: Path) -> None:
+    client = GlosaClient(index={"storage_path": str(store_dir)}, limits={"max_page_chars": 1000})
+    pages = [{"page_index": 1, "markdown": "one"}, {"page_index": 2, "markdown": "x" * 1001}]
+    done = client.import_pageindex(_library(tmp_path / "pi", pages=pages))["imported"]
+    assert client.get_document(done[0]["doc_id"])["truncated_pages"] == [2]
+
+
+def test_two_imports_at_once_share_the_work(store_dir: Path, tmp_path: Path) -> None:
+    ids = [f"pi-{n:032x}" for n in range(12)]
+    for doc_id in ids:
+        _library(tmp_path / "pi", doc_id)
+    start = threading.Barrier(2)
+    results: list = []
+
+    def run() -> None:
+        client = GlosaClient(index={"storage_path": str(store_dir)})
+        start.wait()
+        results.append(client.import_pageindex(tmp_path / "pi"))
+
+    threads = [threading.Thread(target=run) for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(results) == 2 and not any(r["failed"] for r in results)
+    assert sorted(d["source_id"] for r in results for d in r["imported"]) == ids
+    assert all(len(r["imported"]) + len(r["skipped"]) == len(ids) for r in results)
+
+
+def test_a_damaged_record_is_read_from_the_manifest(client, tmp_path: Path) -> None:
+    root = _library(tmp_path / "pi")
+    record = root / "docs" / ID / "doc.json"
+    info = json.loads(record.read_text(encoding="utf-8"))
+    record.write_bytes(b"")
+    assert len(client.import_pageindex(root)["failed"]) == 1
+    (root / "manifest.json").write_text(json.dumps({"docs": {ID: info}}), encoding="utf-8")
+    assert [d["source_id"] for d in client.import_pageindex(root)["imported"]] == [ID]
+
+
+def test_a_node_that_ends_before_its_children_is_widened(client, tmp_path: Path) -> None:
+    child = {"title": "B", "node_id": "0001", "start_index": 2, "end_index": 2, "summary": "T"}
+    tree = [{"title": "A", "node_id": "0000", "start_index": 1, "end_index": 1, "summary": "S", "nodes": [child]}]
+    done = client.import_pageindex(_library(tmp_path / "pi", tree=tree))["imported"]
+    node = client.get_tree(done[0]["doc_id"])[0]
+    assert (node["start_index"], node["end_index"]) == (1, 2)
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="needs named pipes")
+@pytest.mark.parametrize("name", ["doc", "pages", "tree"])
+def test_a_named_pipe_is_reported_and_not_waited_for(client, tmp_path: Path, name: str) -> None:
+    bad = "pi-" + "a" * 32
+    root = _library(_library(tmp_path / "pi"), bad)
+    path = root / "docs" / bad / f"{name}.json"
+    path.unlink()
+    os.mkfifo(path)
+    out = client.import_pageindex(root)
+    assert [d["source_id"] for d in out["imported"]] == [ID]
+    assert "not a regular file" in out["failed"][0]["error"]
 
 
 def test_no_library(client: GlosaClient, tmp_path: Path) -> None:

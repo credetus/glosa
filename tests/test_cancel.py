@@ -555,3 +555,58 @@ def test_a_dropped_stream_closes_its_response(mock_llm):
     del handle
     gc.collect()
     assert resp.is_closed
+
+
+def _one_at_a_time(seconds):
+    """A model server that answers one request after the other, as many local ones do."""
+    turn = threading.Lock()
+
+    def answer(req):
+        with turn:
+            time.sleep(seconds)
+        return chat_response("ok")
+
+    return answer
+
+
+def test_a_server_that_answers_one_request_at_a_time_is_not_overrun(mock_llm, caplog):
+    mock_llm.default = _one_at_a_time(0.1)
+    client = LLMClient(Backend.from_value(mock_llm.backend(timeout=0.8)))
+    client._sleep = lambda seconds: time.sleep(seconds / 20)
+    with client.scoped() as run, ThreadPoolExecutor(16) as pool:
+        done = list(pool.map(lambda _: run.complete(MSGS, model="m").content, range(24)))
+        assert done == ["ok"] * 24
+        assert run._at_once is not None and run._at_once <= 8 and run._sending == 0
+    assert "requests at once from now on" in caplog.text
+
+
+def test_requests_that_waited_together_lower_the_limit_once(mock_llm):
+    first = threading.Barrier(8, timeout=10)
+    seen = threading.Semaphore(8)
+
+    def answer(req):
+        if seen.acquire(blocking=False):
+            first.wait()
+            time.sleep(2.5)
+            return {"close": True}
+        return chat_response("ok")
+
+    mock_llm.default = answer
+    client = LLMClient(Backend.from_value(mock_llm.backend(timeout=1.5)))
+    client._sleep = lambda seconds: None
+    with client.scoped() as run, ThreadPoolExecutor(8) as pool:
+        assert list(pool.map(lambda _: run.complete(MSGS, model="m").content, range(8))) == ["ok"] * 8
+        assert run._at_once is not None and 1 < run._at_once <= 4
+
+
+def test_cancel_ends_the_wait_for_a_turn(mock_llm):
+    run = LLMClient(Backend.from_value(mock_llm.backend())).scoped()
+    run._at_once, run._sending = 1, 1
+    thread, out = in_thread(lambda: run.complete(MSGS, model="m"))
+    time.sleep(0.1)
+    assert not mock_llm.requests
+    started = time.monotonic()
+    run.cancel()
+    thread.join(5)
+    assert out["at"] - started < 1 and isinstance(out["error"], CallCancelled)
+    assert not mock_llm.requests

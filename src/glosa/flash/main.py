@@ -19,10 +19,11 @@ heading candidate collection and outline assembly each consume annotations
 from the previous stages. ``outline_to_dict_tree`` serializes the final
 outline into nested ``{title, start_index, end_index, nodes}`` dicts.
 
-Failures are contained: a page that fails to parse or lay out is empty (see
-``pages.build_pages``); a failure anywhere in classification, title, heading
+Failures are contained: a page that fails to parse or lay out has no blocks
+(see ``pages.build_pages``) and only its plain text; a failure anywhere in classification, title, heading
 or outline detection gives an empty structure (the caller then builds page
-nodes); a failing page text is ""; a failing bookmark merge keeps the
+nodes); a page text that fails is the page's plain text, or the other way
+round, and "" when both fail; a failing bookmark merge keeps the
 detected outline. Each is logged as a warning without document content.
 
 The one failure that is never contained is the document-wide ``ParseBudget``

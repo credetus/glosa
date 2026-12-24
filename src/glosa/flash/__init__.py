@@ -44,8 +44,12 @@ def extract_toc(
     always as early as ``close_document`` would; a file PDFium cannot open
     raises ``DocumentRejected``. Runs sequentially in the calling thread.
 
+    With ``with_plain_texts`` the same pass also reads every page's plain text, in the
+    order the page draws it: a table row stays one line, which the layout's blocks do
+    not keep. That is the text to store; ``page_texts`` places headings.
+
     Hostile input is contained (see ``_guard``): a page that fails to parse
-    or lay out is returned empty, a failing outline stage gives an empty
+    or lay out has only its plain text (without it, none), a failing outline stage gives an empty
     ``structure`` and a failing bookmark merge keeps the detected outline,
     each with a ``logging`` warning that holds no document text. ``limits``
     caps the bookmarks read (``max_bookmarks``), the glyphs read per page
@@ -62,6 +66,8 @@ def extract_toc(
     ``{"title", "node_id", "start_index", "end_index", "nodes"?}`` nodes
     (1-based pages, ids in preorder), ``page_texts`` one string per page, and
     ``toc_source`` one of ``"detected"``, ``"bookmarks"`` or ``"hybrid"``.
+    ``"plain_texts"``, when asked for, is a :class:`glosa.pdf.PlainPages`: one string
+    per page, and ``notes`` on the pages that lack text.
     """
     from ..errors import DocumentRejected
     from ..pdf import PlainPages

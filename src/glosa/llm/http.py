@@ -1103,9 +1103,16 @@ class RunClient(LLMClient):
     request. Only a connect or TLS handshake in progress runs on, for at most
     ``connect_timeout`` per address; nothing is sent on that connection. As a
     context manager it cancels when the block raises and closes otherwise.
+
+    A server that answers one request at a time, as many local ones do, makes the
+    others wait, and their read timeout runs meanwhile. After a read timeout the run
+    therefore sends half as many requests at once (see :meth:`_fail`).
     """
 
     _active = 0
+    _sending = 0  # calls that are not waiting before a retry
+    _at_once: int | None = None  # the most of them, once a request timed out
+    _lowered_at = 0.0
     _streams: list[Any]  # the connections still open
 
     def _extensions(self) -> dict[str, Any]:
@@ -1133,6 +1140,7 @@ class RunClient(LLMClient):
     def complete(self, *args: Any, **kwargs: Any) -> ChatResult:
         with self._lock:
             self._active += 1
+        self._take_turn()
         try:
             return super().complete(*args, **kwargs)
         except OSError as exc:  # on Windows, from a socket that cancel() shut down
@@ -1143,16 +1151,44 @@ class RunClient(LLMClient):
         finally:
             with self._lock:
                 self._active -= 1
+                self._sending -= 1
                 last = self._cancelled.is_set() and not self._active
             if last:
                 self.close()
 
+    def _take_turn(self) -> None:
+        """Wait until one more call may send; a cancel ends it."""
+        while True:
+            with self._lock:
+                limit = self._at_once
+                if limit is None or self._sending < limit or self._cancelled.is_set():
+                    self._sending += 1
+                    return
+            self._cancelled.wait(0.05)
+
+    def _fail(self, call: _Call, *, what: str, **kwargs: Any) -> None:
+        if what == "ReadTimeout":
+            with self._lock:
+                # Requests sent before the last change waited behind the many of that time.
+                if call.deadline - self._total_timeout > self._lowered_at:
+                    self._at_once = max(1, min(self._at_once or self._sending, self._sending) // 2)
+                    self._lowered_at = time.monotonic()
+                    log.warning(
+                        "the model server did not answer within %g s; sending it at most %d requests at once from now on",
+                        self._backend.timeout,
+                        self._at_once,
+                    )
+        super()._fail(call, what=what, **kwargs)
+
     def _pause(self, seconds: float) -> None:
         """The wait before a retry; a cancel ends it."""
+        with self._lock:
+            self._sending -= 1
         if self._sleep is time.sleep:
             self._cancelled.wait(seconds)
         else:
             self._sleep(seconds)
+        self._take_turn()
 
     def cancel(self) -> None:
         """End every call of this run, for good (idempotent, thread-safe)."""

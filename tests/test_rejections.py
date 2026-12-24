@@ -109,10 +109,28 @@ def test_no_structure_is_the_reason_standard_mode_can_solve(make, tmp_path: Path
     assert make().submit_document(path, mode="standard")["doc_id"]
 
 
-def test_page_past_the_object_limit_keeps_its_text(make, tmp_path: Path, monkeypatch) -> None:
+def test_the_deadline_is_looked_at_inside_a_page_of_overlapping_texts() -> None:
+    from glosa.flash._limits import ParseBudgetExceeded
+    from glosa.flash.parser_pdfium_charlevel.geometry import ObjIndex
+
+    index = ObjIndex([{"l": 0, "r": 10, "b": 0, "t": 10}] * 50_000)
+    looks = []
+
+    def check() -> None:
+        looks.append(1)
+        if len(looks) == 3:
+            raise ParseBudgetExceeded("late")
+
+    index.check = check
+    with pytest.raises(ParseBudgetExceeded):
+        for _ in range(1000):
+            index.candidates(5)
+
+
+def test_page_past_the_object_limit_keeps_its_text(make, tmp_path: Path, monkeypatch, caplog) -> None:
     from glosa.flash.parser_pdfium_charlevel import geometry
 
-    monkeypatch.setattr(geometry._iter_text_objs, "__defaults__", (50,))
+    monkeypatch.setattr(geometry._iter_text_objs, "__defaults__", (50, None, None))
     path = _pdf(tmp_path / "a.pdf", [TEXT, b"0 0 m 1 1 l S\n" * 60 + TEXT])
     client = make()
     doc = client.submit_document(path)["doc_id"]
@@ -120,6 +138,7 @@ def test_page_past_the_object_limit_keeps_its_text(make, tmp_path: Path, monkeyp
         True,
         True,
     ]
+    assert "page 2" in caplog.text and "more than 50 " in caplog.text
     alone = _pdf(tmp_path / "b.pdf", [b"0 0 m 1 1 l S\n" * 60 + TEXT])
     assert (
         "A line of text"

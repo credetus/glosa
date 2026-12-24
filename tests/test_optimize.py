@@ -703,6 +703,18 @@ def test_a_reply_without_a_list_of_subsections_is_a_refusal(mock_llm, refusal):
     assert set(refused.values()) == {2}  # asked once more
 
 
+@pytest.mark.parametrize("none", [{}, {"subsections": None}, {"subsections": []}])
+def test_no_subsections_however_it_is_said(mock_llm, none):
+    mock_llm.default = lambda req: reply(none)
+    tree = [{"title": "Contract", "start_index": 1, "end_index": 40}]
+    unread: set[int] = set()
+    O.optimize_tree(
+        tree, _book(40), mode="full", llm=make_client(mock_llm), model="m", usage=None, unread=unread
+    )
+    assert unread == set()
+    assert max(Counter(prompt_of(r) for r in mock_llm.requests).values()) == 1  # not asked again
+
+
 def test_the_prompts_for_one_section_are_capped(mock_llm, monkeypatch):
     monkeypatch.setattr(O, "MAX_EXPAND_WINDOWS", 2)
     mock_llm.default = lambda req: reply({"subsections": []})

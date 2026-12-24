@@ -189,7 +189,7 @@ def _warn_about(info: Mapping[str, Any], n_pages: int) -> None:
         )
     if info["pages_without_headings"]:
         log.warning(
-            "glosa: the outline may lack headings on %d of %d pages, which the model did not answer for",
+            "glosa: the outline may lack headings on %d of %d pages: the model gave no usable answer for them",
             len(info["pages_without_headings"]),
             n_pages,
         )

@@ -973,6 +973,18 @@ def test_an_empty_list_is_an_answer():
     assert unread == set() and all(b[-1] - b[0] > 4 for b in groups)  # none was asked in halves
 
 
+@pytest.mark.parametrize(
+    "none", ["{}", '{"sections": []}', '{"thinking": "no headings", "result": []}', '{"headings": null}']
+)
+def test_none_in_other_words_is_an_answer(none):
+    fake = Fake()
+    _refuse(fake, 20, none)
+    unread: set[int] = set()
+    pages = report(n=40, toc_lines=None, sections=[*SECTIONS, ("5", "Annex", 35, True)], words=900)
+    ST.build_tree(pages, llm=StubLLM(fake), model="m", usage=None, cfg=cfg(), unread=unread)
+    assert unread == set()
+
+
 def test_refused_groups_are_split_a_bounded_number_of_times():
     fake = Fake()
     fake.over["generate_init"] = lambda p, m: Err(400)
@@ -1111,6 +1123,51 @@ def test_new_pages_that_fit_together():
     assert accepted((1, 9, 0), (2, 9, 0), (4, 12, 50)) == {1: 9, 2: 9, 4: 12}
     assert accepted((1, 55, 25), (2, 45, 1), (3, 60, 1)) == {2: 45, 3: 60}  # moved less
     assert accepted((1, 90, 0), (2, 45, 9), (3, 60, 9)) == {2: 45, 3: 60}  # more entries
+
+
+def test_a_heading_of_the_next_or_previous_chapter_is_not_given_up():
+    """A long chapter without headings inside, with the last section of the one before on its first page."""
+    pages = [
+        page(1, ("1", "Chapter One")),
+        page(2, ("1.1", "Topic A")),
+        *(body(p, 900) for p in range(3, 6)),
+        page(6, ("1.2", "Topic B"), ("2", "Chapter Two"), words=900),
+        *(body(p, 900) for p in range(7, 31)),
+        page(31, ("3", "Chapter Three")),
+    ]
+    tree, unread = _unread(pages, Fake())
+    assert [title for title, *_ in tree] == ["Chapter One", "Chapter Two", "Chapter Three"]
+    assert unread == set()
+
+
+def _handbook(chapters: int, sections: int, pages_each: int) -> tuple[list[str], set[tuple[str, int]]]:
+    """Chapters with a printed page number, their sections listed without one."""
+    found = []
+    for c in range(1, chapters + 1):
+        start = 4 + (c - 1) * pages_each
+        found.append((str(c), f"Chapter {c}", start, True))
+        for k in range(1, sections + 1):
+            at = start + k * pages_each // (sections + 1)
+            found.append((f"{c}.{k}", f"Section {c}-{k}", at, True))
+    toc = [f"{c} {t} ........ {p - 3}" if "." not in c else f"{c} {t}" for c, t, p, _ in found]
+    pages = report(3 + chapters * pages_each, toc_lines=toc, sections=found, words=900)
+    return pages, {(title, start) for _, title, start, _ in found}
+
+
+@pytest.mark.parametrize("chapters, sections, pages_each", [(8, 8, 20), (3, 12, 30)])
+def test_sections_listed_without_a_page_are_all_found(chapters, sections, pages_each):
+    pages, wanted = _handbook(chapters, sections, pages_each)
+    tree, _, _ = run_stub(pages)
+    assert wanted <= {(n["title"], n["start_index"]) for n in iter_nodes(tree)}
+
+
+def test_contents_pages_stop_at_the_limit():
+    run = run_of(["a" * (ST.TOC_MAX_CHARS - 1), "b" * 50, "c" * 50], Fake())
+    try:
+        text = run._toc_text([0, 1, 2])
+    finally:
+        run.close()
+    assert len(text) <= ST.TOC_MAX_CHARS + 1 and "c" not in text
 
 
 def test_contents_pages_are_joined_on_a_new_line():

@@ -53,7 +53,7 @@ def _extract_raw_chars(
     if budget is not None:
         if charge and count_item > 0:
             budget.charge(count_item)
-        check = budget.check
+        check = obj_index.check = budget.check
     font_name_buffer = (ctypes.c_char * 256)()
     flags = ctypes.c_int(0)
     field = ctypes.c_float(0)

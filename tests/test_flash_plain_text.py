@@ -338,6 +338,33 @@ def test_turning_a_page_leaves_the_others_and_the_document_alone(rotation) -> No
     assert all(r["page_texts"] == results[0]["page_texts"] for r in results)
 
 
+@pytest.mark.parametrize("rotation", [90, 180, 270])
+def test_a_page_that_cannot_be_turned_is_left_as_it_was(rotation) -> None:
+    """A stray Q at the start of the content ends the turn before anything is drawn."""
+    import pypdfium2
+
+    from glosa.flash import extract_toc
+    from glosa.pdf import PDFIUM_LOCK, plain_page_texts
+
+    def look(pdf) -> list[tuple]:
+        seen = []
+        for page in pdf:
+            bitmap = page.render(scale=0.5)
+            seen.append((page.get_rotation(), page.get_mediabox(), bytes(bitmap.buffer)))
+            bitmap.close()
+            page.close()
+        return seen
+
+    data = _spreads(rotation, shared=False).replace(b"q ", b"Q ", 1)
+    with PDFIUM_LOCK:
+        pdf = pypdfium2.PdfDocument(data)
+        plain, drawn = list(plain_page_texts(pdf)), look(pdf)
+        found = extract_toc(pdf, with_plain_texts=True)
+        assert look(pdf) == drawn
+        assert list(found["plain_texts"]) == plain == list(plain_page_texts(pdf))
+        pdf.close()
+
+
 def test_a_page_turned_on_its_side_is_read_as_drawn(tmp_path) -> None:
     """A /Rotate with text that is not turned to match: the text reads sideways, and the layout keeps it."""
     from glosa.flash import extract_toc

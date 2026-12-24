@@ -822,9 +822,12 @@ class _Expander:
                     reasoning_effort=self.reasoning_effort,
                 )
                 answer = parse_json_object(reply)
-                listed = answer.get("subsections") if answer is not None else None
-                if isinstance(listed, list):
-                    return listed
+                if answer is not None:
+                    listed = answer.get("subsections", None if answer else [])
+                    if listed is None and "subsections" in answer:
+                        listed = []  # null, like {}: none
+                    if isinstance(listed, list):
+                        return listed
                 if self.pool.cancelled.is_set():
                     break
         except LLMError as err:
@@ -971,8 +974,6 @@ class _Expander:
                 entry.future = self.pool.submit(self._propose, node.get("title", ""), *job)
                 entry.state = _ASKED
                 free -= 1
-            if self.summaries is not None:
-                self.summaries.start(free)
             # 2. apply every decision at the head whose answer is in
             while head < sub:
                 entry = entries[head]
@@ -1000,9 +1001,13 @@ class _Expander:
                             entries.append(_Entry(child, lineage, after))
                 entries[head] = None
                 head += 1
-            # 3. the head waits for its answer, or the next entry for a slot that a summary
-            # holds: block until some unfinished call ends
-            if head < sub or (sub < len(entries) and self.pool.free() <= 0):
+            # 3. entries within reach get the free slots first, then the summaries
+            more = sub < len(entries) and sub - head < window
+            if self.summaries is not None and not more:
+                self.summaries.start(self.pool.free())
+            # 4. the head waits for its answer, or the next entry for a slot: block until
+            # some unfinished call ends
+            if self.pool.free() <= 0 if more else head < sub:
                 for fut in self.pool.ended():
                     if self.summaries is not None and self.summaries.take(fut):
                         continue

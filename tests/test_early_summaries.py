@@ -146,6 +146,24 @@ def test_outline_calls_go_first():
     assert kinds[0] and not kinds[-1] and model.most == 1
 
 
+@pytest.mark.parametrize("concurrency", [1, 4, 16])
+def test_a_refused_key_costs_one_round_of_calls(concurrency):
+    """Not one call for each of the short sections, which could be summarized at once."""
+
+    class Refusing(Model):
+        def reply(self, prompt):
+            raise LLMError("no key", status_code=401)
+
+    pages = [f"Alpha Beta {n}\n" + "words of a page " * 100 for n in range(1, 61)]
+    tree = [{"title": f"Short {n}", "start_index": n, "end_index": n} for n in range(1, 41)]
+    tree.append({"title": "Long", "start_index": 41, "end_index": 60})
+    model = Refusing()
+    with pytest.raises(LLMError, match="no key"):
+        _run(tree, pages, model, concurrency)
+    assert any("over-long section" in p for p in model.prompts)
+    assert len(model.prompts) <= concurrency
+
+
 @pytest.mark.parametrize("broken", ["over-long section", "text chunk"])
 def test_a_fatal_error_in_either_pass_ends_both(broken):
     class Failing(Model):

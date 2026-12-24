@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import re
+import stat
 from datetime import datetime, timezone
 from typing import Any
 
@@ -35,8 +36,14 @@ def _read(path: str, limits: Limits) -> Any:
 
     name = os.path.basename(path)
     try:
-        with open(path, "rb") as fh:
-            data = fh.read(limits.max_file_bytes + 1)
+        # O_NONBLOCK: opening a named pipe would wait for a writer.
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NONBLOCK", 0))
+        with open(fd, "rb") as fh:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode):
+                raise InvalidInputError(f"{name} is not a regular file")
+            # read(n) allocates n bytes up front, so never ask for the cap itself.
+            data = fh.read(min(info.st_size, limits.max_file_bytes) + 1)
     except OSError as exc:
         if is_foreign(exc):
             raise
@@ -49,28 +56,37 @@ def _read(path: str, limits: Limits) -> Any:
         raise InvalidInputError(f"{name} is not valid JSON") from None
 
 
-def _pages(value: Any, limits: Limits) -> list[str]:
+def _pages(value: Any, limits: Limits) -> tuple[list[str], list[int]]:
     if not isinstance(value, list) or not value:
         raise InvalidInputError("pages.json holds no pages")
     if len(value) > limits.max_pages:
         raise InvalidInputError(f"more than {limits.max_pages} pages")
     texts: list[str] = []
+    cut: list[int] = []
     total = 0
     for number, page in enumerate(value, 1):
         text = page.get("markdown") if isinstance(page, dict) else None
         if not isinstance(text, str) or page.get("page_index") != number:
             raise InvalidInputError(f"pages.json: entry {number} is not page {number}")
+        if len(text) > limits.max_page_chars:
+            cut.append(number)
         text = scrub_surrogates(text[: limits.max_page_chars])
         total += len(text)
         if total > limits.max_total_chars:
             raise InvalidInputError(f"more than {limits.max_total_chars} characters")
         texts.append(text)
-    return texts
+    return texts, cut
 
 
 def _tree(value: Any, page_count: int, limits: Limits) -> list[dict[str, Any]]:
     from .flash.api import clean_titles
-    from .tree import check_page_bounds, iter_nodes, structure_for_output, write_node_id
+    from .tree import (
+        check_page_bounds,
+        cover_subtree_ranges,
+        iter_nodes,
+        structure_for_output,
+        write_node_id,
+    )
 
     if not isinstance(value, list) or not value:
         raise InvalidInputError("tree.json holds no nodes")
@@ -84,6 +100,7 @@ def _tree(value: Any, page_count: int, limits: Limits) -> list[dict[str, Any]]:
         ):
             raise InvalidInputError("tree.json: a node's key_items is not a list of texts")
     check_page_bounds(value, page_count)
+    cover_subtree_ranges(value)
     clean_titles(value, limits.max_title_chars)
     write_node_id(value)
     return structure_for_output(value, summary=True)
@@ -93,19 +110,43 @@ def _created_at(value: Any) -> str:
     """pageindex's naive UTC time in glosa's form (``...:SS.mmmZ``), so listings sort together."""
     try:
         when = datetime.fromisoformat(value)
-    except (TypeError, ValueError):
+        when = (
+            when.replace(tzinfo=timezone.utc) if when.tzinfo is None else when.astimezone(timezone.utc)
+        )
+    except (TypeError, ValueError, OverflowError):
         raise InvalidInputError("doc.json: createdAt is not an ISO time") from None
-    when = (
-        when.replace(tzinfo=timezone.utc) if when.tzinfo is None else when.astimezone(timezone.utc)
-    )
     return when.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def _has_record(folder: str) -> bool:
+    try:
+        os.stat(os.path.join(folder, "doc.json"))
+    except FileNotFoundError:  # being written or deleted, or not a document
+        return False
+    except OSError as exc:
+        if is_foreign(exc):
+            raise
+    return True  # also one that may not be looked at: it is reported as failed
+
+
+def _record(folder: str, source_id: str, limits: Limits) -> Any:
+    """doc.json, or when it cannot be read, the copy in manifest.json, as pageindex does."""
+    try:
+        return _read(os.path.join(folder, "doc.json"), limits)
+    except InvalidInputError:
+        try:
+            manifest = _read(os.path.join(folder, "..", "..", "manifest.json"), limits)
+            return manifest["docs"][source_id]
+        except (InvalidInputError, KeyError, TypeError):
+            pass
+        raise
 
 
 def _import_one(folder: str, source_id: str, store: DocStore, limits: Limits) -> tuple[str, str]:
     from .indexer import validate_metadata
 
     doc_id = glosa_id_for(source_id)
-    meta = _read(os.path.join(folder, "doc.json"), limits)
+    meta = _record(folder, source_id, limits)
     if (
         not isinstance(meta, dict)
         or meta.get("id") != source_id
@@ -114,7 +155,7 @@ def _import_one(folder: str, source_id: str, store: DocStore, limits: Limits) ->
         raise InvalidInputError("doc.json does not describe this document")
     if meta.get("status") != "completed":
         raise InvalidInputError("the document was not indexed completely")
-    pages = _pages(_read(os.path.join(folder, "pages.json"), limits), limits)
+    pages, cut = _pages(_read(os.path.join(folder, "pages.json"), limits), limits)
     if meta.get("pageNum") != len(pages):
         raise InvalidInputError(f"doc.json counts other pages than pages.json ({len(pages)})")
     return store.add_document(
@@ -129,6 +170,7 @@ def _import_one(folder: str, source_id: str, store: DocStore, limits: Limits) ->
         created_at=_created_at(meta.get("createdAt")),
         info={
             "indexed_by": "pageindex",
+            "truncated_pages": cut,
             "empty_pages": [n for n, text in enumerate(pages, 1) if not text.strip()],
         },
     )
@@ -144,7 +186,7 @@ def import_pageindex(
             ids = sorted(
                 e.name
                 for e in entries
-                if e.is_dir() and os.path.isfile(os.path.join(e.path, "doc.json"))
+                if e.is_dir() and _has_record(e.path)
             )
     except (OSError, TypeError, ValueError) as exc:
         if is_foreign(exc):
@@ -164,7 +206,10 @@ def import_pageindex(
             _, name = _import_one(os.path.join(root, "docs", source_id), source_id, store, limits)
         except GlosaError as exc:
             if exc.code in ("STORE_ERROR", "STORE_VERSION"):
-                raise  # the target store is unusable: not this document's fault
+                if store.page_count(doc_id) is None:
+                    raise  # the target store is unusable: not this document's fault
+                skipped.append({"source_id": source_id, "doc_id": doc_id})  # another import was faster
+                continue
             failed.append({"source_id": source_id, "error": str(exc)})
         else:
             imported.append({"source_id": source_id, "doc_id": doc_id, "name": name})

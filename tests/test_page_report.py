@@ -196,6 +196,18 @@ def test_reading_a_0_2_0_library_changes_nothing(tmp_path) -> None:
     assert _has_info(store) and store.get_document(doc_id)["empty_pages"] == [2]
 
 
+def test_an_older_backup_put_back_while_the_store_is_open(tmp_path) -> None:
+    new = dict(pages=["x"], tree=[], description=None, mode="flash", toc_source=None, metadata=None)
+    store = DocStore(tmp_path / "lib")
+    store.get_document(store.add_document(name="a.pdf", info={"failed_pages": [1]}, **new)[0])
+    old = _library_0_2_0(tmp_path / "backup", ["one"])
+    for suffix in ("-wal", "-shm"):
+        (tmp_path / "lib" / (DB_FILENAME + suffix)).unlink(missing_ok=True)
+    (tmp_path / "lib" / DB_FILENAME).write_bytes((tmp_path / "backup" / DB_FILENAME).read_bytes())
+    added, _ = store.add_document(name="b.pdf", info={"failed_pages": [1]}, **new)
+    assert store.get_document(added)["failed_pages"] == [1] and store.get_document(old)
+
+
 def test_two_openers_may_migrate_at_once(tmp_path) -> None:
     doc_id = _library_0_2_0(tmp_path / "lib", ["one", ""])
     results, barrier = [], threading.Barrier(8)
@@ -279,6 +291,7 @@ def test_damaged_streams_are_counted(tmp_path, monkeypatch) -> None:
         stream(cut, b"/Filter /#46lateDecode "),
         stream(cut, FLATE + b"/Note (" + b"x" * 5000 + b") "),
         stream(cut, FLATE).replace(b"stream\n", b"stream \r\n", 1),
+        stream(cut, FLATE).replace(b">>", b">> % a note >>\n% and another\n", 1),
     ):
         assert _damage(tmp_path, good, hidden, good) == 1
     for size in (64, 97, 4096):  # wherever the blocks end

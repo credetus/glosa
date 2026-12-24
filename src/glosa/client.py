@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 import threading
+import weakref
 from collections import OrderedDict
 from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, Literal, overload
@@ -122,6 +123,19 @@ class _PageCache:
         return join_texts(parts)
 
 
+_CLIENTS: weakref.WeakSet[GlosaClient] = weakref.WeakSet()
+
+
+def _after_fork_in_child() -> None:
+    # Another thread may have held the lock at the fork: it would stay locked for good.
+    for client in list(_CLIENTS):
+        client._lock = threading.Lock()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_after_fork_in_child)
+
+
 class GlosaClient:
     """Index PDFs into a local library and chat with an OpenAI-compatible model about them.
 
@@ -165,6 +179,7 @@ class GlosaClient:
         self._instructions = _instructions(instructions)
         self._storage_path = os.path.abspath(os.path.expanduser(os.fspath(self._index.storage_path)))
         self._lock = threading.Lock()
+        _CLIENTS.add(self)
         self._store: DocStore | None = None
         self._index_llm: LLMClient | None = None
         self._chat_llm: LLMClient | None = None
@@ -364,7 +379,9 @@ class GlosaClient:
         """Copy the documents of a local pageindex library (its ``storage_path``) into this one.
 
         Needs neither the PDFs nor a model: trees, summaries, page texts, names,
-        metadata and creation times are kept as they are. ``pi-<hex>`` becomes
+        metadata and creation times are kept as they are (pages longer than
+        ``limits.max_page_chars`` are cut and listed in the document's
+        ``truncated_pages``). ``pi-<hex>`` becomes
         ``gl-<hex>``, so stored ids can be translated without a table, and a
         second run skips what is already here. The pageindex folder is only read.
 

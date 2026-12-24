@@ -7,8 +7,8 @@ clusters each page's lines into blocks and orders them. Everything runs in the
 calling thread; the caller serializes PDFium access.
 
 Pages are isolated: a page whose line layout or block clustering raises is
-left empty (no lines, no blocks, so an empty page text) with a warning, and
-the document goes on. Only the document statistics are document-wide; if they
+left without lines and blocks, with a warning, and the document goes on; its
+plain text, when asked for, takes the place of its layout's text. Only the document statistics are document-wide; if they
 fail, neutral statistics (those of a document without text) are used. The
 document-wide ``ParseBudget`` is checked before every page of each pass, and
 its ``ParseBudgetExceeded`` abandons the whole document.

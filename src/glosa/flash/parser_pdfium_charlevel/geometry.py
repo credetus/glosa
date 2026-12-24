@@ -275,7 +275,7 @@ class ObjIndex:
     finds nothing; an infinite one scans the outside list.
     """
 
-    __slots__ = ("buckets", "low", "high", "tall", "outside", "work")
+    __slots__ = ("buckets", "low", "high", "tall", "outside", "work", "check", "check_at")
 
     def __init__(self, objects: list[dict], view_box: tuple | None = None):
         self.buckets: dict[int, list[dict]] = {}
@@ -283,6 +283,8 @@ class ObjIndex:
         self.tall: list[tuple[float, float, dict]] = []
         self.outside: list[tuple[float, float, dict]] = []
         self.work = MAX_LOOKUP_WORK
+        self.check = None  # the deadline, looked at every million checks
+        self.check_at = MAX_LOOKUP_WORK - 1_000_000
         low, high = self.low, self.high
         buckets = self.buckets
         slots_left = _MAX_BUCKET_SLOTS
@@ -326,6 +328,10 @@ class ObjIndex:
             work = len(self.outside) + 1
             found = [obj for first, last, obj in self.outside if first <= key <= last]
         self.work -= work
+        if self.work < self.check_at:
+            self.check_at = self.work - 1_000_000
+            if self.check is not None:
+                self.check()
         if self.work < 0:
             raise PageTooComplex(f"more than {MAX_LOOKUP_WORK} character-to-object checks")
         return found

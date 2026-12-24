@@ -466,6 +466,7 @@ _A85_FLATE = re.compile(rb"/Filter\s*\[\s*/(?:ASCII85Decode|A85)\s*/(?:FlateDeco
 _OTHER_FILTER = re.compile(
     rb"/Filter\s*(?:\[\s*)?(?:\d|/(?!DCT|JPX|CCITT|CCF|JBIG2|Fl))"
 )
+_COMMENTS = re.compile(rb"(?<=>>)\s*(?:%[^\r\n]*[\r\n]\s*)+\Z")  # between a dictionary and its stream
 _ESCAPED = re.compile(rb"#([0-9A-Fa-f]{2})")  # a character of a name
 _IMAGE = re.compile(rb"/Subtype\s*/Image\b")
 _LENGTH = re.compile(rb"/Length\s+(\d{1,12})\b(?!\s+\d+\s+R\b)")
@@ -504,6 +505,7 @@ def damaged_streams(path: str | os.PathLike[str]) -> int | None:
                 pos = start
                 for window in _DICT_WINDOWS:
                     head = _read_at(file, max(0, at - window), min(at, window))
+                    head = _COMMENTS.sub(b"", head)
                     if not head.rstrip().endswith(b">>") or b" obj" in head:
                         break
                 if not head.rstrip().endswith(b">>"):

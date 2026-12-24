@@ -171,13 +171,21 @@ def _page_pass1(
             turn_back = _turn_page(page, page_vb, page_rot)
             if turn_back is not None:
                 unturned, page = page, None
+                took = True
                 try:
                     del raw_chars
                     page = pdf[page_idx]
                     raw_chars, page_vb, page_rot = read(page, None, False)  # its /Rotate is 0 now
+                    took = _reads_upright(raw_chars, 0)
                 finally:
-                    turn_back()
+                    turn_back(took)
                     unturned.close()
+                if not took:  # a stray Q at the start of the content ended the turn
+                    del raw_chars
+                    page.close()
+                    page = None
+                    page = pdf[page_idx]
+                    raw_chars, page_vb, page_rot = read(page, None, False)
         _accumulate_type3_extents(raw_chars, type3_ext)
     except BaseException:
         if page is not None:
@@ -192,7 +200,7 @@ def _reads_upright(raw_chars: list[dict], rotation: int) -> bool:
     return turned * 2 > len(raw_chars)
 
 
-def _turn_page(page: Any, view_box: tuple, rotation: int) -> Optional[Callable[[], None]]:
+def _turn_page(page: Any, view_box: tuple, rotation: int) -> Optional[Callable[..., None]]:
     """Turn the content of the loaded document's page by its /Rotate and set that to 0.
 
     The layout stages read upright text only, and a landscape page is commonly a portrait
@@ -218,8 +226,9 @@ def _turn_page(page: Any, view_box: tuple, rotation: int) -> Optional[Callable[[
         set_box(page, 0, 0, width, height)
     pdfium_c.FPDFPage_SetRotation(page, 0)
 
-    def turn_back() -> None:
-        pdfium_c.FPDFPage_TransFormWithClip(page, pdfium_c.FS_MATRIX(*back), None)
+    def turn_back(content: bool = True) -> None:
+        if content:
+            pdfium_c.FPDFPage_TransFormWithClip(page, pdfium_c.FS_MATRIX(*back), None)
         for set_box, box in boxes:
             set_box(page, *box)
         pdfium_c.FPDFPage_SetRotation(page, rotation // 90)
