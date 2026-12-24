@@ -40,13 +40,16 @@ __all__ = [
     "MESSAGE_REFUSABLE_FIELDS",
     "OwnValue",
     "NO_RETRY_STATUS",
+    "PROOF",
     "REFUSABLE_FIELDS",
     "RETRY_STATUS",
     "SOFT_RETRIES",
+    "about_the_prompt",
     "clean_text",
     "clear_refused",
     "delay",
     "error_detail",
+    "error_hint",
     "error_info",
     "exception_retryable",
     "named_fields",
@@ -309,6 +312,13 @@ def _hint_parts(obj: Any, out: list[str], depth: int = 0) -> None:
             _hint_parts(v, out, depth + 1)
 
 
+def error_hint(error: Any) -> str:
+    """The text of an error object that may name a refused field."""
+    parts: list[str] = []
+    _hint_parts(error, parts)
+    return "\n".join(parts)
+
+
 def error_detail(raw: bytes, reason: str = "") -> tuple[str, str]:
     """``(message, hint_text)`` from an HTTP error body.
 
@@ -346,9 +356,7 @@ def error_detail(raw: bytes, reason: str = "") -> tuple[str, str]:
                             f"{where}: {first['msg']}" if where else first["msg"], DETAIL_CHARS
                         )
                         break
-        parts: list[str] = []
-        _hint_parts(body, parts)
-        hint = "\n".join(parts)
+        hint = error_hint(body)
     elif isinstance(body, str):
         message = clean_text(body, DETAIL_CHARS)
         hint = body
@@ -398,6 +406,7 @@ def clear_refused() -> None:
     with _REFUSED_LOCK:
         _REFUSED.clear()
         _OWN_VALUES.clear()
+        _GUESSED.clear()
 
 
 class OwnValue(str):
@@ -415,29 +424,40 @@ LEAST_EFFORT = OwnValue(_EFFORTS[0])
 
 # What a server took in place of glosa's own value: (base_url, model, field) -> value,
 # None for "refused: do not send the field". The caller's own values are not affected.
-_OWN_VALUES: dict[tuple[str, str, str], str | None] = {}
+_OWN_VALUES: dict[tuple[str, str, str], tuple[str | None, int]] = {}
+# How a value of glosa's own came about -> how much that proves. "doubt" and "guess": a
+# call worked without the field, after a server error or a refusal that named nothing;
+# one alone may be chance and is not kept. "new": the server took the value. "named": it
+# refused another value by name.
+PROOF: Mapping[str, int] = {"doubt": 0, "new": 1, "guess": 2, "named": 3}
+_GUESSED: set[tuple[str, str, str]] = set()  # guessed once so far
 
 
 def own_value(base_url: str, model: str, field: str, default: str) -> tuple[str | None, bool]:
     """(the value to send for a field glosa adds, whether the server is known to take it)."""
     with _REFUSED_LOCK:
         key = (base_url, model, field)
-        if field == "prompt_cache_key":  # differs per conversation: only a refusal is kept
-            known = key in _OWN_VALUES
-            return (None if known and _OWN_VALUES[key] is None else default), known
-        return _OWN_VALUES.get(key, default), key in _OWN_VALUES
+        if key not in _OWN_VALUES:
+            return default, False
+        value = _OWN_VALUES[key][0]
+        if field == "prompt_cache_key" and value is not None:
+            return default, True  # differs per conversation: only a refusal is kept
+        return value, True
 
 
-def remember_own(
-    base_url: str, model: str, field: str, value: str | None, *, certain: bool
-) -> None:
-    """Record what the server took. An uncertain finding never replaces an earlier one."""
+def remember_own(base_url: str, model: str, field: str, value: str | None, how: str) -> None:
+    """Record what the server took (``how``: a key of :data:`PROOF`), unless what is
+    known already is better proven."""
     with _REFUSED_LOCK:
         key = (base_url, model, field)
-        if (certain or key not in _OWN_VALUES) and (
-            key in _OWN_VALUES or len(_OWN_VALUES) < _REFUSED_MAX
-        ):
-            _OWN_VALUES[key] = value
+        if key not in _OWN_VALUES and len(_OWN_VALUES) >= _REFUSED_MAX:
+            return
+        if how in ("doubt", "guess") and key not in _GUESSED:
+            if len(_GUESSED) < _REFUSED_MAX:
+                _GUESSED.add(key)
+            return
+        if key not in _OWN_VALUES or PROOF[how] >= _OWN_VALUES[key][1]:
+            _OWN_VALUES[key] = (value, PROOF[how])
 
 
 def next_effort(hint: str, refused: str) -> str | None:
@@ -448,6 +468,20 @@ def next_effort(hint: str, refused: str) -> str | None:
         if named_fields(hint, [level]):
             return level
     return None
+
+
+# Refusals of the prompt or the model, which no other field would change.
+_ABOUT_THE_PROMPT = re.compile(
+    r"context.{0,3}(length|window|size)|maximum context|max_length|too (long|large|many tokens)"
+    r"|content.{0,3}(filter|policy|management)|invalid_prompt"
+    r"|model.{0,3}not.{0,3}found|valid model\b(?! param)|model\b.{0,120}\b(does not exist|not found)",
+    re.I | re.S,
+)
+
+
+def about_the_prompt(hint: str) -> bool:
+    """Whether a refusal says that the prompt or the model is what the server refuses."""
+    return _ABOUT_THE_PROMPT.search(hint) is not None
 
 
 def named_fields(hint: str, candidates: Iterable[str]) -> set[str]:

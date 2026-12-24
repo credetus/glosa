@@ -61,11 +61,9 @@ __all__ = ["ChatResult", "LLMClient", "RunClient", "StreamHandle"]
 log = logging.getLogger("glosa.llm")
 
 MAX_CONNECTIONS = 64  # the highest index.summary_concurrency
-MAX_KEEPALIVE_CONNECTIONS = 16
-# Body fields by which a caller controls thinking; glosa then adds no effort of its own.
-THINKING_KEYS = frozenset(
-    ("reasoning", "thinking", "think", "enable_thinking", "chat_template_kwargs")
-)
+# The same number: httpcore closes an idle connection when all of them together, busy
+# ones included, are more than it may keep.
+MAX_KEEPALIVE_CONNECTIONS = MAX_CONNECTIONS
 # Error bodies are read only this far (enough for any error message).
 ERROR_BODY_BYTES = 64 * 1024
 # A stream may carry this many times max_response_bytes on the wire (JSON
@@ -225,6 +223,20 @@ class _Inflater:
             ) from None
 
 
+def _controls_thinking(fields: Mapping[str, Any], depth: int = 0) -> bool:
+    """Whether the caller sets how much the model thinks, in whatever way the server
+    calls it; glosa then adds no effort of its own."""
+    for key, value in fields.items():
+        if depth == 0 and key in ("messages", "tools", "response_format", "reasoning_effort"):
+            continue
+        name = str(key).lower()
+        if "think" in name or "reason" in name or "effort" in name:
+            return True
+        if depth < 4 and isinstance(value, Mapping) and _controls_thinking(value, depth + 1):
+            return True
+    return False
+
+
 class _Call:
     """Mutable state of one logical request across its attempts (internal)."""
 
@@ -258,9 +270,8 @@ class _Call:
         self.attempt = 0  # retries spent on the ladder
         self.dropped: set[str] = set()  # optional fields not sent (memo + refusals)
         self.pending: set[str] = set()  # refused in this call; remembered on success
-        # Fields glosa added itself -> how the value came about: "known" (the server
-        # took it before), "new", "named" (the server refused another value by name) or
-        # "guess" (left out after a refusal that named nothing).
+        # Fields glosa added itself -> how the value came about: "known" (the server took
+        # it before) or a key of retry.PROOF.
         self.own: dict[str, str] = {}
         self.payload: bytes | None = None
         # time.monotonic() by which the current attempt must be done (set at each send)
@@ -547,7 +558,7 @@ class LLMClient:
         own: dict[str, str] = {}
         for key in [k for k, v in body.items() if isinstance(v, _retry.OwnValue)]:
             send, known = _retry.own_value(self.base_url, model, key, body[key])
-            if send is None or (key == "reasoning_effort" and not THINKING_KEYS.isdisjoint(body)):
+            if send is None or (key == "reasoning_effort" and _controls_thinking(body)):
                 del body[key]
             else:
                 body[key] = _retry.OwnValue(send)
@@ -738,23 +749,40 @@ class LLMClient:
                 headers=headers,
             )
 
-    def _give_way(self, call: _Call, status: int | None, hint: str) -> bool:
+    def _give_way(
+        self, call: _Call, status: int | None, hint: str, *, in_body: bool = False
+    ) -> bool:
         """Change what the server may have refused the request for; False when it did not
         refuse the request itself, or nothing is left to change.
 
-        A field the refusal names is left out, or sent with the next effort the
-        refusal lists when glosa chose the effort. A refusal that names none may still
-        be about a field glosa added: those go, once, unless the server took them before.
+        A field the error names is left out, or sent with the next effort the error lists
+        when glosa chose the effort. Glosa's own fields go before the caller's, which go
+        only for an HTTP 400 or 422. An error that names no field may still be about one
+        glosa added, so these go, once, before the call fails for good. ``status`` is None
+        for an error in a 200 body (``in_body``) that has no code.
         """
-        if status not in (400, 422):
+        if status in (401, 407, 408, 409, 429) or (status is not None and status < 400):
             return False
+        refused = status in (400, 422)
         body = call.body or {}
         named = _retry.named_fields(hint, self._sent_refusable(call))
+        if named.intersection(call.own):
+            named.intersection_update(call.own)
+        elif named and not (refused and (not in_body or "stream_options" in named)):
+            return False  # it is about a field of the caller's
+        elif in_body:
+            named.intersection_update(("stream_options",))
         if not named:
-            guess = {f for f, how in call.own.items() if how == "new" and f not in call.dropped}
-            if not guess:
+            guess = {f for f in call.own if f not in call.dropped}
+            how = "guess"
+            if not (refused or status == 404):  # more likely a fault that passes
+                if (status is not None and status < 500) or call.attempt < min(1, self.max_retries):
+                    return False
+                guess = {f for f in guess if call.own[f] != "known"}
+                how = "doubt"
+            if not guess or _retry.about_the_prompt(hint):
                 return False
-            call.own.update(dict.fromkeys(guess, "guess"))
+            call.own.update(dict.fromkeys(guess, how))
             call.dropped |= guess
         for field in named:
             if field in call.own:
@@ -768,21 +796,29 @@ class LLMClient:
             else:
                 call.pending.add(field)
             call.dropped.add(field)
-        log.debug("HTTP %d refused %s; resending", status, ", ".join(sorted(named)) or "the request")
+        log.debug(
+            "%s: resending %s",
+            f"HTTP {status}" if status is not None else "server error",
+            f"after a refused {', '.join(sorted(named))}" if named else "without glosa's own fields",
+        )
         call.payload = None
         return True
 
     def _remember(self, call: _Call) -> None:
         """The server answered ``call``: keep what that says about its optional fields."""
         if call.pending:
+            log.warning(
+                "the server refused %s for model %s: not sent to it again in this process",
+                ", ".join(sorted(call.pending)),
+                _retry.clean_text(call.model, 100),
+            )
             _retry.remember_refused(self.base_url, call.model, call.pending)
             call.pending = set()
         for field, how in call.own.items():
             if how != "known":
                 value = None if field in call.dropped else (call.body or {}).get(field)
-                _retry.remember_own(
-                    self.base_url, call.model, field, value, certain=how == "named"
-                )
+                _retry.remember_own(self.base_url, call.model, field, value, how)
+                call.own[field] = "known"  # a stream comes here twice
 
     def _check_deadline(self, call: _Call) -> None:
         if time.monotonic() > call.deadline:
@@ -967,11 +1003,13 @@ class LLMClient:
             import httpx  # loaded by _open's first request
 
             failure: tuple[str, str, int | None, bool, bool] | None = None
+            refusal: tuple[int | None, str] | None = None
             result: ChatResult | None = None
             try:
                 result = self._read_result(call, resp)
             except ResponseError as err:
                 failure = (err.kind, err.detail, err.status_code, err.retryable, err.soft)
+                refusal = err.refusal
             except httpx.TransportError as exc:
                 self._reraise_caller_timeout(call, exc)
                 failure = (
@@ -991,7 +1029,7 @@ class LLMClient:
                 if usage is not None:
                     usage.add(done.usage, model=done.model)
                 return done
-            if self._give_way(call, failure[2], failure[1]):
+            if refusal is not None and self._give_way(call, *refusal, in_body=True):
                 continue
             self._fail(
                 call,
@@ -1271,6 +1309,7 @@ class StreamHandle:
                 _release(resp)
                 return
             failure: tuple[str, str, int | None, bool, bool] | None = None
+            refusal: tuple[int | None, str] | None = None
             result: ChatResult | None = None
             try:
                 if "text/event-stream" in resp.headers.get("content-type", "").lower():
@@ -1298,6 +1337,7 @@ class StreamHandle:
                         yield event
             except ResponseError as err:
                 failure = (err.kind, err.detail, err.status_code, err.retryable, err.soft)
+                refusal = err.refusal
             except Exception as exc:
                 if self._closed:
                     return
@@ -1325,7 +1365,11 @@ class StreamHandle:
                 return
             if self._closed or failure is None:
                 return
-            if not yielded and client._give_way(call, failure[2], failure[1]):
+            if (
+                not yielded
+                and refusal is not None
+                and client._give_way(call, *refusal, in_body=True)
+            ):
                 continue
             client._fail(
                 call,

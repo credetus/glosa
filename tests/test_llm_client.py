@@ -8,6 +8,7 @@ import gc
 import gzip
 import json
 import logging
+import re
 import socket
 import subprocess
 import sys
@@ -599,17 +600,29 @@ def test_own_effort_moves_to_the_least_one_the_server_lists(mock_llm):
     ]
 
 
+NAMED = "Unrecognized request argument supplied: reasoning_effort"
+METADATA = {"message": "Provider returned error", "code": 400, "metadata": {"raw": NAMED}}
+
+
 @pytest.mark.parametrize(
-    "refusal",
+    ("refusal", "named"),
     [
-        err_json("Unrecognized request argument supplied: reasoning_effort", 400),
-        err_json("Budget 0 is invalid. This model only works in thinking mode.", 400),
-        {"json": {"error": {"message": "Thinking cannot be turned off", "code": 400}}},
+        (err_json(NAMED, 400), True),
+        (err_json(NAMED, 403), True),
+        (err_json(NAMED, 500), True),
+        ({"json": {"error": NAMED}}, True),
+        ({"json": {"error": METADATA}}, True),
+        (err_json("Budget 0 is invalid. This model only works in thinking mode.", 400), False),
+        (err_json("Invalid model parameters", 400), False),
+        ({"json": {"error": {"message": "Thinking cannot be turned off", "code": 400}}}, False),
+        (err_json("No endpoints found that can handle the requested parameters.", 404), False),
     ],
 )
-def test_own_effort_is_left_out_when_refused(mock_llm, refusal):
+def test_own_effort_is_left_out_when_refused(mock_llm, refusal, named):
     client, _ = make(mock_llm)
     assert _own(client, mock_llm, refusal, OK) == ["none", None]
+    if not named:  # once may be chance
+        assert _own(client, mock_llm, refusal, OK) == ["none", None]
     assert _own(client, mock_llm, OK) == [None]
     mock_llm.enqueue(OK)  # an effort the caller sets is still sent
     client.complete(MSGS, model="m", reasoning_effort="high")
@@ -618,14 +631,68 @@ def test_own_effort_is_left_out_when_refused(mock_llm, refusal):
 
 def test_a_refused_prompt_is_not_blamed_on_glosas_own_field(mock_llm):
     client, _ = make(mock_llm)
-    too_long = err_json("This model's maximum context length is 8192 tokens", 400)
-    with pytest.raises(LLMError, match="maximum context length"):
-        _own(client, mock_llm, too_long, too_long)
-    assert len(mock_llm.requests) == 2  # asked again once, without the field
+    for n, text in enumerate(
+        (
+            "This model's maximum context length is 8192 tokens",
+            "The response was filtered due to the prompt triggering our content management policy",
+            "The model `m` does not exist",
+        ),
+        1,
+    ):
+        with pytest.raises(LLMError, match=re.escape(text[:20])):
+            _own(client, mock_llm, err_json(text, 400))
+        assert len(mock_llm.requests) == n  # not asked again
+    with pytest.raises(LLMError, match="odd"):
+        _own(client, mock_llm, err_json("odd", 400), err_json("odd", 400))
+    assert len(mock_llm.requests) == 5  # asked again once, without the field
     assert _own(client, mock_llm, OK) == ["none"]
-    with pytest.raises(LLMError):
-        _own(client, mock_llm, too_long)  # the server is known to take it: not asked again
-    assert len(mock_llm.requests) == 4
+
+
+def test_a_later_refusal_without_a_name_is_understood_too(mock_llm):
+    client, _ = make(mock_llm)  # a router with a second upstream, or a restarted server
+    refusal = err_json("Provider returned error", 400)
+    assert _own(client, mock_llm, OK) == ["none"]
+    assert _own(client, mock_llm, refusal, OK) == ["none", None]
+    assert _own(client, mock_llm, OK) == ["none"]
+    assert _own(client, mock_llm, refusal, OK) == ["none", None]
+    assert _own(client, mock_llm, OK) == [None]
+
+
+def test_a_server_error_over_glosas_own_field(mock_llm):
+    client, sleeps = make(mock_llm)
+    fault = err_json("internal error", 500)
+    assert _own(client, mock_llm, fault, OK) == ["none", "none"]  # a fault that passed
+    retry_mod.clear_refused()
+    for _ in range(2):
+        assert _own(client, mock_llm, fault, fault, OK) == ["none", "none", None]
+    assert _own(client, mock_llm, OK) == [None]
+    retry_mod.clear_refused()
+    assert _own(client, mock_llm, OK) == ["none"]
+    # The server is known to take it, so this is an outage.
+    assert _own(client, mock_llm, fault, fault, fault, OK) == ["none"] * 4
+
+
+def test_glosas_own_field_goes_before_the_callers(mock_llm):
+    client, _ = make(mock_llm)
+    both = err_json("'temperature' cannot be combined with 'reasoning_effort'", 400)
+    assert _own(client, mock_llm, both, OK, temperature=0) == ["none", None]
+    assert _own(client, mock_llm, OK, temperature=0) == [None]
+    assert [r["json"].get("temperature") for r in mock_llm.requests] == [0, 0, 0]
+
+
+def test_the_callers_value_refused_in_a_200_body_is_an_error(mock_llm, caplog):
+    client, _ = make(mock_llm)
+    body = {"error": {"message": "reasoning_effort 'xhigh' is not supported", "code": 400}}
+    own_key = {"prompt_cache_key": OwnValue("k1")}
+    mock_llm.enqueue({"json": body}, OK)
+    with pytest.raises(LLMError, match="xhigh"):
+        client.complete(MSGS, model="m", reasoning_effort="xhigh", extra_body=own_key)
+    client.complete(MSGS, model="m", reasoning_effort="high")
+    assert [r["json"]["reasoning_effort"] for r in mock_llm.requests] == ["xhigh", "high"]
+    assert not caplog.records
+    mock_llm.enqueue(err_json("reasoning_effort is not supported", 400), OK)
+    client.complete(MSGS, model="m", reasoning_effort="high")
+    assert "refused reasoning_effort" in caplog.text  # dropped, and said so
 
 
 @pytest.mark.parametrize(
@@ -636,6 +703,10 @@ def test_a_refused_prompt_is_not_blamed_on_glosas_own_field(mock_llm):
         ({"extra_body": {"reasoning_effort": None}}, None),
         ({"extra_body": {"reasoning": {"effort": "low"}}}, None),
         ({"extra_body": {"chat_template_kwargs": {"enable_thinking": True}}}, None),
+        ({"extra_body": {"thinking_budget": 500}}, None),
+        ({"extra_body": {"google": {"thinking_config": {"thinking_budget": 1024}}}}, None),
+        ({"extra_body": {"output_config": {"effort": "high"}}}, None),
+        ({"extra_body": {"seed": 1, "provider": {"order": ["a"]}}}, "none"),
     ],
 )
 def test_the_callers_effort_beats_glosas_own(mock_llm, backend, sent):
@@ -647,12 +718,13 @@ def test_own_field_refused_in_a_stream(mock_llm):
     client, _ = make(mock_llm)
     body = {"prompt_cache_key": OwnValue("k1")}
     in_stream = {"sse": [{"error": {"message": "bad request", "code": 400}}]}
-    mock_llm.enqueue(in_stream, {"sse": sse_chunks("one")}, {"sse": sse_chunks("two")})
-    for text in ("one", "two"):
+    one, two, three = ({"sse": sse_chunks(text)} for text in ("one", "two", "three"))
+    mock_llm.enqueue(in_stream, one, in_stream, two, three)
+    for text in ("one", "two", "three"):
         events = client.stream(MSGS, model="m", extra_body=body)
         assert "".join(e["text"] for e in events if e["type"] == "content") == text
     keys = [r["json"].get("prompt_cache_key") for r in mock_llm.requests]
-    assert keys == ["k1", None, None]
+    assert keys == ["k1", None, "k1", None, None]
 
 
 def test_echoed_input_does_not_drop_fields(mock_llm):

@@ -166,6 +166,20 @@ def test_prompt_cache_key_stays_the_same_for_a_conversation(mock_llm, llm):
     assert keys[4:] == ["conv-1", None]
 
 
+def test_a_message_without_a_cache_key_is_still_sent_or_refused(mock_llm, llm):
+    mock_llm.enqueue(chat_response("ok"))
+    parts = [{"type": "text", "text": "hi", "meta": {1: "a", "b": 2}}]
+    chat(llm, FakeRunner(), [{"role": "user", "content": parts}])
+    assert "prompt_cache_key" not in bodies(mock_llm)[0]
+    deep: list = []
+    for _ in range(100_000):
+        deep = [deep]
+    with pytest.raises(InvalidInputError):
+        chat(llm, FakeRunner(), [{"role": "user", "content": [{"type": "text", "x": deep}]}])
+    while deep:  # freed level by level: a recursive free would overflow the stack
+        deep = deep.pop()
+
+
 def test_the_backends_cache_key_beats_glosas_own(mock_llm):
     mock_llm.default = lambda req: chat_response("a")
     for value in ("mine", None):

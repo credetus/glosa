@@ -22,7 +22,7 @@ from typing import Any
 
 from ..errors import LLMError
 from .json import loads_bounded
-from .retry import error_info, status_retryable
+from .retry import error_hint, error_info, status_retryable
 from .usage import normalize_usage
 
 __all__ = [
@@ -89,12 +89,16 @@ class ResponseError(LLMError):
         status_code: int | None = None,
         retryable: bool = False,
         soft: bool = False,
+        refusal: tuple[int | None, str] | None = None,
     ) -> None:
         super().__init__(
             f"{kind}: {detail}" if detail else kind, status_code=status_code, retryable=retryable
         )
         self.kind = kind
         self.detail = detail
+        # For an error the server reported: its status, and all it says that may name a
+        # refused field.
+        self.refusal = refusal
         # True for an in-body server error without a recognisable status: the
         # client retries it at most SOFT_RETRIES times and never treats it as fatal.
         self.soft = soft
@@ -110,6 +114,7 @@ def server_error(error: Any) -> ResponseError:
         status_code=status,
         retryable=status_retryable(status),
         soft=status is None,
+        refusal=(status, error_hint(error)),
     )
 
 

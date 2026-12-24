@@ -1190,9 +1190,12 @@ def _envelope(run: _Run, model: str) -> AttrDict:
 # --------------------------------------------------------------------------- entry point
 
 
-def _cache_key(*start: Any) -> str:
+def _cache_key(*start: Any) -> str | None:
     """A key for a conversation, from what every one of its requests starts with."""
-    text = json.dumps(start, sort_keys=True, default=str)
+    try:
+        text = json.dumps(start, sort_keys=True, default=str)
+    except (TypeError, ValueError, RecursionError):
+        return None  # what cannot be sent at all is refused when the request is built
     return "glosa-" + hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()[:16]
 
 
@@ -1317,7 +1320,8 @@ def run_chat(
 
     if "prompt_cache_key" not in (body or {}):
         key = _cache_key(model, system, targeting, history[0] if history else None)
-        body = {**(body or {}), "prompt_cache_key": OwnValue(key)}
+        if key is not None:
+            body = {**(body or {}), "prompt_cache_key": OwnValue(key)}
 
     kwargs: dict[str, Any] = {
         "model": model,
