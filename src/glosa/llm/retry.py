@@ -35,7 +35,9 @@ __all__ = [
     "INDEX_MAX_DELAY",
     "INDEX_RETRIES",
     "LANES",
+    "LEAST_EFFORT",
     "MESSAGE_REFUSABLE_FIELDS",
+    "OwnValue",
     "NO_RETRY_STATUS",
     "REFUSABLE_FIELDS",
     "RETRY_STATUS",
@@ -47,7 +49,10 @@ __all__ = [
     "error_info",
     "exception_retryable",
     "named_fields",
+    "next_effort",
+    "own_value",
     "refused_fields",
+    "remember_own",
     "remember_refused",
     "retry_after",
     "status_retryable",
@@ -372,6 +377,57 @@ def clear_refused() -> None:
     """Forget every remembered refusal (mainly for tests)."""
     with _REFUSED_LOCK:
         _REFUSED.clear()
+        _OWN_VALUES.clear()
+
+
+class OwnValue(str):
+    """The value of an optional field that glosa adds, not the caller.
+
+    Any setting of the caller's for the field beats it, and a server that refuses it
+    is asked again with less, or without it (see ``LLMClient._give_way``)."""
+
+    __slots__ = ()
+
+
+# Efforts from the least thinking up. A server's refusal names those it does take.
+_EFFORTS = ("none", "minimal", "low")
+LEAST_EFFORT = OwnValue(_EFFORTS[0])
+
+# What a server took in place of glosa's own value: (base_url, model, field) -> value,
+# None for "refused: do not send the field". The caller's own values are not affected.
+_OWN_VALUES: dict[tuple[str, str, str], str | None] = {}
+
+
+def own_value(base_url: str, model: str, field: str, default: str) -> tuple[str | None, bool]:
+    """(the value to send for a field glosa adds, whether the server is known to take it)."""
+    with _REFUSED_LOCK:
+        key = (base_url, model, field)
+        if field == "prompt_cache_key":  # differs per conversation: only a refusal is kept
+            known = key in _OWN_VALUES
+            return (None if known and _OWN_VALUES[key] is None else default), known
+        return _OWN_VALUES.get(key, default), key in _OWN_VALUES
+
+
+def remember_own(
+    base_url: str, model: str, field: str, value: str | None, *, certain: bool
+) -> None:
+    """Record what the server took. An uncertain finding never replaces an earlier one."""
+    with _REFUSED_LOCK:
+        key = (base_url, model, field)
+        if (certain or key not in _OWN_VALUES) and (
+            key in _OWN_VALUES or len(_OWN_VALUES) < _REFUSED_MAX
+        ):
+            _OWN_VALUES[key] = value
+
+
+def next_effort(hint: str, refused: str) -> str | None:
+    """The least effort above ``refused`` that a server's refusal lists, or None."""
+    if refused not in _EFFORTS:
+        return None
+    for level in _EFFORTS[_EFFORTS.index(refused) + 1 :]:
+        if named_fields(hint, [level]):
+            return level
+    return None
 
 
 def named_fields(hint: str, candidates: Iterable[str]) -> set[str]:

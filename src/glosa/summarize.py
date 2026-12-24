@@ -11,6 +11,9 @@
 
 Scheduling is dependency-driven on a bounded thread pool: leaves first
 (deepest first), and a parent is submitted once all its children are done.
+:class:`Summaries` does the work, and can start while :mod:`glosa.optimize` still
+refines the outline. The model is asked not to think (:data:`~glosa.llm.retry.LEAST_EFFORT`)
+unless the caller set an effort.
 Prompts are built inside the worker, one node at a time. Document text in a
 prompt is wrapped in ``<document>`` framing with an instruction to treat it
 as untrusted data. A fatal :class:`~glosa.errors.LLMError` aborts the run; any
@@ -20,6 +23,7 @@ other LLM failure falls back to :func:`fallback_summary` for that node.
 from __future__ import annotations
 
 import heapq
+import itertools
 import json
 import re
 import threading
@@ -29,8 +33,10 @@ from contextlib import AbstractContextManager, nullcontext
 from queue import Empty, SimpleQueue
 from typing import TYPE_CHECKING, Any, TypeVar
 
+from .config import DEFAULT_CONCURRENCY
 from .errors import ConfigError, GlosaError, InvalidInputError, LLMError
 from .llm.json import parse_json_object
+from .llm.retry import LEAST_EFFORT
 from .text import clean_title, estimate_tokens, scrub_surrogates
 from .tree import iter_nodes, iter_with_parent, strip_internal_keys
 
@@ -39,6 +45,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from .llm.usage import Usage
 
 __all__ = [
+    "CallPool",
     "DESCRIPTION_MAX_CHARS",
     "FALLBACK_SUMMARY_CHARS",
     "Finished",
@@ -47,6 +54,7 @@ __all__ = [
     "SUMMARY_INTRO_MAX_PAGES",
     "SUMMARY_MAX_WORDS",
     "SUMMARY_TEXT_MAX_CHARS",
+    "Summaries",
     "TITLE_MAX_CHARS",
     "TOKENS_PER_WORD",
     "UNTRUSTED_NOTE",
@@ -159,6 +167,38 @@ class Finished:
             while not self._done.empty():
                 done.append(self._done.get())
             return done
+
+
+class CallPool:
+    """One run's model calls: at most ``size`` at once, handed back as they end."""
+
+    def __init__(self, size: int, llm: Any, name: str) -> None:
+        self.size = size
+        self.cancelled = threading.Event()  # set when the run fails: start no more calls
+        self._llm = llm
+        self._workers = ThreadPoolExecutor(max_workers=size, thread_name_prefix=name)
+        self._finished = Finished()
+        self._running: set[Future[Any]] = set()
+
+    def free(self) -> int:
+        """How many more calls may start now."""
+        self._running = {f for f in self._running if not f.done()}
+        return self.size - len(self._running)
+
+    def submit(self, fn: Callable[..., Any], *args: Any) -> Future[Any]:
+        future = self._finished.watch(self._workers.submit(fn, *args))
+        self._running.add(future)
+        return future
+
+    def ended(self) -> list[Future[Any]]:
+        """The calls that ended since the last time; waits for one (see :class:`Finished`)."""
+        return self._finished.wait()
+
+    def close(self, exc: BaseException | None = None) -> None:
+        """See :func:`shutdown_pool`."""
+        if exc is not None:
+            self.cancelled.set()
+        shutdown_pool(self._workers, exc, self._llm)
 
 
 def run_scope(llm: Any) -> AbstractContextManager[Any]:
@@ -378,32 +418,40 @@ def _first_kid(node: Node) -> Node | None:
     return kids[0] if kids else None
 
 
+def _shared_headings(
+    leaf: Node, before: Iterable[Node], after: Node | None
+) -> tuple[Node | None, Node | None]:
+    """The nodes whose headings begin and end the leaf's own text, each None unless a
+    neighbour shares that page. ``before``: the nodes ahead of the leaf in document
+    order, nearest first; ``after``: the node behind it."""
+    start, end = leaf.get("start_index"), leaf.get("end_index")
+    # the heading the leaf opens with: the topmost node it is the first leaf of
+    top, head = leaf, None
+    for node in before:
+        if _first_kid(node) is not top:
+            if node.get("end_index") == start and top.get("start_index") == start:
+                head = top
+            break
+        top = node
+    if after is not None:
+        next_leaf = after
+        while next_leaf.get("nodes"):
+            next_leaf = next_leaf["nodes"][0]
+        if not (after.get("start_index") == end == next_leaf.get("start_index")):
+            after = None
+    return head, after
+
+
 def _leaf_text(
-    nodes: Sequence[Node], index: int | None, leaf: Node, pages: Sequence[str], limit: int
+    leaf: Node, head: Node | None, tail: Node | None, pages: Sequence[str], limit: int
 ) -> tuple[str, bool]:
+    """The leaf's pages from the heading of ``head`` to that of ``tail`` (None: to the edge
+    of the page), and whether they were cut at ``limit`` characters."""
     start, end = leaf.get("start_index"), leaf.get("end_index")
     if type(start) is not int or type(end) is not int:
         return "", False
-    if index is None or not (1 <= start <= end <= len(pages)):
+    if not (1 <= start <= end <= len(pages)):
         return _join_capped(_page_range(pages, start, end), limit, pages=True)
-    # the heading the leaf opens with: the topmost node it is the first leaf of
-    top = index
-    while top > 0 and _first_kid(nodes[top - 1]) is nodes[top]:
-        top -= 1
-    head = (
-        nodes[top]
-        if top > 0
-        and nodes[top - 1].get("end_index") == start
-        and nodes[top].get("start_index") == start
-        else None
-    )
-    tail: Node | None = nodes[index + 1] if index + 1 < len(nodes) else None
-    if tail is not None:
-        next_leaf = tail
-        while next_leaf.get("nodes"):
-            next_leaf = next_leaf["nodes"][0]
-        if not (tail.get("start_index") == end == next_leaf.get("start_index")):
-            tail = None
     first, last = pages[start - 1] or "", pages[end - 1] or ""
     cut_start = _heading_offset(first, head)
     cut_end = _heading_offset(last, tail)
@@ -428,7 +476,11 @@ def leaf_own_text(
     on. A heading that cannot be placed leaves the page whole. At most ``limit`` chars."""
     nodes = list(iter_nodes(structure))
     index = next((i for i, n in enumerate(nodes) if n is leaf), None)
-    return _leaf_text(nodes, index, leaf, page_texts, limit)[0]
+    head = tail = None
+    if index is not None:
+        after = nodes[index + 1] if index + 1 < len(nodes) else None
+        head, tail = _shared_headings(leaf, reversed(nodes[:index]), after)
+    return _leaf_text(leaf, head, tail, page_texts, limit)[0]
 
 
 # --------------------------------------------------------------------------- prompts
@@ -521,53 +573,204 @@ def _json_listing(entries: Iterable[dict[str, Any]], limit: int) -> tuple[str, i
 _Outcome = tuple[str, "str | None", bool, bool, "LLMError | None"]
 
 
-class _SummaryRun:
-    """State shared by one summarize_tree run's workers (read-only to them)."""
+class _Place:
+    """One node's place in the tree a :class:`Summaries` run works through."""
+
+    __slots__ = ("after", "before", "depth", "final", "node", "parent", "waiting")
+
+    def __init__(self, node: Node, parent: _Place | None) -> None:
+        self.node = node
+        self.parent = parent
+        self.depth: int = parent.depth + 1 if parent is not None else 1
+        self.before: _Place | None = None  # its neighbours in document order
+        self.after: _Place | None = None
+        self.waiting = len(node.get("nodes") or ())  # children without a summary yet
+        self.final = False
+
+
+class Summaries:
+    """The summaries of one tree, written bottom-up, which may start while the outline
+    is still being refined.
+
+    A leaf is summarized from its own text (with ``split_shared_pages``, a page shared
+    with a neighbouring leaf is cut at the heading line), a parent from its opening
+    pages plus its children's summaries. A call starts once :meth:`final` has named the
+    node and its children have their summaries. What a call is sent does not depend on
+    when it starts: refining only adds nodes below a leaf that is not final, and they
+    cover the same pages.
+
+    Use it as a context manager. Leaving it with an error ends the calls in flight
+    (see :func:`shutdown_pool`). All methods belong to one thread; only the calls run
+    on :attr:`pool`, which :func:`glosa.optimize.optimize_tree` shares.
+    """
 
     def __init__(
         self,
-        nodes: list[Node],
-        pages: Sequence[str],
+        structure: list[Node],
+        page_texts: Sequence[str],
         *,
         llm: LLMClient,
         model: str,
         usage: Usage | None,
-        max_words: int,
-        reasoning_effort: str | None,
-        split_shared_pages: bool,
-        max_text_chars: int,
+        concurrency: int = DEFAULT_CONCURRENCY,
+        max_words: int = SUMMARY_MAX_WORDS,
+        reasoning_effort: str | None = None,
+        split_shared_pages: bool = True,
+        max_text_chars: int = SUMMARY_TEXT_MAX_CHARS,
     ) -> None:
-        self.nodes = nodes
-        self.pages = pages
+        if not isinstance(structure, list):
+            raise InvalidInputError("structure must be a list of nodes")
+        check_page_texts(page_texts)
+        if llm is None:
+            raise ConfigError("summaries need an LLM client")
+        if not isinstance(model, str) or not model.strip():
+            raise ConfigError("summaries need a model")
+        self.structure = structure
+        self.pages = page_texts
         self.llm = llm
         self.model = model
         self.usage = usage
-        self.max_words = max_words
-        self.reasoning_effort = reasoning_effort
+        self.max_words = _positive_int("max_words", max_words)
+        self.reasoning_effort = LEAST_EFFORT if reasoning_effort is None else reasoning_effort
         self.split = split_shared_pages
-        self.limit = max_text_chars
+        self.limit = _positive_int("max_text_chars", max_text_chars)
         self.small_tokens = TOKENS_PER_WORD * max_words
         self.summary_cap = max(1000, max_words * 20)
-        self.cancel = threading.Event()
+        self.pool = CallPool(_positive_int("concurrency", concurrency), llm, "glosa-summary")
+        self._places: dict[int, _Place] = {}  # id(node) -> place, which keeps the node alive
+        # deepest first, then in document order: a subtree ends before its neighbours start
+        self._ready: list[tuple[int, int, int, _Place]] = []
+        self._order = itertools.count()
+        self._calls: dict[Future[Any], _Place] = {}
+        self._asked = self._answered = False
+        self._failure: LLMError | None = None
+
+    def __enter__(self) -> Summaries:
+        return self
+
+    def __exit__(self, _type: object, exc: BaseException | None, _tb: object) -> None:
+        self.pool.close(exc)
+
+    # -- the tree (calling thread)
+
+    def final(self, nodes: Iterable[Node]) -> None:
+        """These nodes, parents first, keep the children they have now."""
+        if not self._places:
+            self._add(self.structure, None)
+        for node in nodes:
+            place = self._places[id(node)]
+            if place.final:
+                continue
+            place.final = True
+            kids = node.get("nodes") or []
+            if kids and id(kids[0]) not in self._places:
+                self._add(kids, place)
+                place.waiting = len(kids)
+            if not place.waiting:
+                self._push(place)
+
+    def _add(self, nodes: list[Node], parent: _Place | None) -> None:
+        """Give ``nodes`` and all below them their places, behind ``parent``."""
+        last = parent
+        for node, above in iter_with_parent(nodes):
+            place = _Place(node, parent if above is None else self._places[id(above)])
+            place.before = last
+            if last is not None:
+                place.after, last.after = last.after, place
+                if place.after is not None:
+                    place.after.before = place
+            self._places[id(node)] = last = place
+
+    def _push(self, place: _Place) -> None:
+        start = place.node.get("start_index")
+        page = start if type(start) is int else 0
+        heapq.heappush(self._ready, (-place.depth, page, next(self._order), place))
+
+    def _summarized(self, place: _Place) -> None:
+        parent = place.parent
+        if parent is not None:
+            parent.waiting -= 1
+            if parent.final and not parent.waiting:
+                self._push(parent)
+
+    def start(self, calls: int) -> None:
+        """Start up to ``calls`` of the calls that are ready."""
+        while self._ready and calls > 0:
+            place = heapq.heappop(self._ready)[-1]
+            node = place.node
+            if node.get("summary"):  # kept as it is
+                self._summarized(place)
+                continue
+            head = tail = None
+            if self.split and not node.get("nodes"):
+                after = place.after.node if place.after is not None else None
+                head, tail = _shared_headings(node, _before(place), after)
+            self._calls[self.pool.submit(self._summarize, node, head, tail)] = place
+            calls -= 1
+
+    def take(self, call: Future[Any]) -> bool:
+        """Store what an ended call returned; False when it is not a summary's.
+        Raises the call's error when it is fatal."""
+        place = self._calls.pop(call, None)
+        if place is None:
+            return False
+        outcome: _Outcome | None = call.result()
+        if outcome is not None:  # else the run is over
+            summary, title, asked, answered, err = outcome
+            if title:
+                place.node["title"] = title
+            place.node["summary"] = summary
+            self._asked = self._asked or asked
+            self._answered = self._answered or answered
+            self._failure = self._failure or err
+            self._summarized(place)
+        return True
+
+    def finish(self) -> None:
+        """Summarize every node that has no summary yet; the tree must not change any more.
+
+        Raises the first fatal :class:`LLMError`, and :class:`LLMError` when calls were
+        made but none produced a summary. Removes the internal keys from the tree.
+        """
+        if not self.structure:
+            return
+        self.final(iter_nodes(self.structure))
+        while self._ready or self._calls:
+            self.start(self.pool.free())
+            if self._calls:
+                for call in self.pool.ended():
+                    self.take(call)
+        failure = self._failure
+        if self._asked and not self._answered:
+            detail = (
+                f"first failure: {failure}" if failure else "check the model and its context limits"
+            )
+            raise LLMError(
+                f"Summary generation failed for all nodes (every summary call failed or returned empty; {detail})",
+                status_code=failure.status_code if failure is not None else None,
+            ) from failure
+        if not any(node.get("summary") for node in iter_nodes(self.structure)):
+            raise GlosaError(
+                "Summary generation produced no summary for any node", code="SUMMARY_FAILED"
+            )
+        strip_internal_keys(self.structure)
+
+    # -- the model (worker threads)
 
     def _ask(self, prompt: str) -> str:
         return self.llm.complete_text(
             prompt, model=self.model, usage=self.usage, reasoning_effort=self.reasoning_effort
         )
 
-    def summarize(self, i: int) -> _Outcome | None:
-        if self.cancel.is_set():
+    def _summarize(self, node: Node, head: Node | None, tail: Node | None) -> _Outcome | None:
+        if self.pool.cancelled.is_set():
             return None
-        node = self.nodes[i]
         if node.get("nodes"):
             return self._parent(node)
-        return self._leaf(node, i)
+        return self._leaf(node, head, tail)
 
-    def _leaf(self, node: Node, i: int) -> _Outcome:
-        if self.split:
-            text, truncated = _leaf_text(self.nodes, i, node, self.pages, self.limit)
-        else:
-            text, truncated = _leaf_text(self.nodes, None, node, self.pages, self.limit)
+    def _leaf(self, node: Node, head: Node | None, tail: Node | None) -> _Outcome:
+        text, truncated = _leaf_text(node, head, tail, self.pages, self.limit)
         if estimate_tokens(text) < self.small_tokens:
             summary = _clean(text, self.summary_cap)
             return summary or fallback_summary(node, text), None, False, False, None
@@ -633,6 +836,13 @@ class _SummaryRun:
         return summary or fallback_summary(node), None, True, answered, None
 
 
+def _before(place: _Place) -> Iterator[Node]:
+    """The nodes ahead of ``place`` in document order, nearest first."""
+    while place.before is not None:
+        place = place.before
+        yield place.node
+
+
 def _positive_int(name: str, value: Any) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value < 1:
         raise ConfigError(f"{name} must be a positive integer")
@@ -654,7 +864,7 @@ def summarize_tree(
     llm: LLMClient,
     model: str,
     usage: Usage | None,
-    concurrency: int = 8,
+    concurrency: int = DEFAULT_CONCURRENCY,
     max_words: int = SUMMARY_MAX_WORDS,
     reasoning_effort: str | None = None,
     split_shared_pages: bool = True,
@@ -662,114 +872,23 @@ def summarize_tree(
 ) -> None:
     """Set ``node["summary"]`` on every node, bottom-up; nodes that already have one keep it.
 
-    Leaves are summarized from their own text (with ``split_shared_pages``, a page
-    shared with a neighbouring leaf is cut at the heading line), parents from their
-    opening pages plus their children's summaries. Same-page keepers (``_same_page``,
-    from :mod:`glosa.optimize`) may get a model-written title (capped at 300 chars);
-    the flag is removed at the end. At most ``concurrency`` calls run at once.
-
-    Raises the first fatal :class:`LLMError` (pending work and the calls in flight
-    are ended, see :func:`shutdown_pool`), and :class:`LLMError` when calls were made
-    but none produced a summary.
+    See :class:`Summaries`. Same-page keepers (``_same_page``, from
+    :mod:`glosa.optimize`) may get a model-written title (capped at 300 chars); the
+    flag is removed at the end. At most ``concurrency`` calls run at once.
     """
-    if not isinstance(structure, list):
-        raise InvalidInputError("structure must be a list of nodes")
-    check_page_texts(page_texts)
-    if llm is None:
-        raise ConfigError("summaries need an LLM client")
-    if not isinstance(model, str) or not model.strip():
-        raise ConfigError("summaries need a model")
-    concurrency = _positive_int("concurrency", concurrency)
-    max_words = _positive_int("max_words", max_words)
-    max_text_chars = _positive_int("max_text_chars", max_text_chars)
-
-    nodes: list[Node] = []
-    index: dict[int, int] = {}  # id(node) -> position in nodes
-    parent_of: list[int] = []
-    depth: list[int] = []
-    pending: list[int] = []  # children not summarized yet
-    for node, parent in iter_with_parent(structure):
-        p = index[id(parent)] if parent is not None else -1
-        index[id(node)] = len(nodes)
-        nodes.append(node)
-        parent_of.append(p)
-        depth.append(depth[p] + 1 if p >= 0 else 1)
-        pending.append(len(node.get("nodes") or ()))
-    del index
-    if not nodes:
-        return
-
-    run = _SummaryRun(
-        nodes,
+    with Summaries(
+        structure,
         page_texts,
         llm=llm,
         model=model,
         usage=usage,
+        concurrency=concurrency,
         max_words=max_words,
         reasoning_effort=reasoning_effort,
         split_shared_pages=split_shared_pages,
         max_text_chars=max_text_chars,
-    )
-    # deepest first, then document order: a subtree finishes before its neighbours start
-    ready = [(-depth[i], i) for i in range(len(nodes)) if not pending[i]]
-    heapq.heapify(ready)
-
-    def finished(i: int) -> None:
-        p = parent_of[i]
-        if p >= 0:
-            pending[p] -= 1
-            if not pending[p]:
-                heapq.heappush(ready, (-depth[p], p))
-
-    asked = answered = False
-    failure: LLMError | None = None
-    pool = ThreadPoolExecutor(max_workers=concurrency, thread_name_prefix="glosa-summary")
-    in_flight: dict[Future[_Outcome | None], int] = {}
-    done = Finished()
-    try:
-        while ready or in_flight:
-            while ready and len(in_flight) < concurrency:
-                _, i = heapq.heappop(ready)
-                if nodes[i].get("summary"):
-                    finished(i)  # already summarized: kept as is
-                    continue
-                in_flight[done.watch(pool.submit(run.summarize, i))] = i
-            if not in_flight:
-                continue
-            for fut in sorted(done.wait(), key=in_flight.__getitem__):
-                i = in_flight.pop(fut)
-                outcome = fut.result()  # a fatal LLMError (or a bug) propagates from here
-                if outcome is None:  # cancelled
-                    continue
-                summary, title, was_asked, was_answered, err = outcome
-                node = nodes[i]
-                if title:
-                    node["title"] = title
-                node["summary"] = summary
-                asked = asked or was_asked
-                answered = answered or was_answered
-                if failure is None and err is not None:
-                    failure = err
-                finished(i)
-    except BaseException as exc:
-        run.cancel.set()  # workers not started yet return without a call
-        shutdown_pool(pool, exc, llm)
-        raise
-    shutdown_pool(pool, None)
-
-    if asked and not answered:
-        detail = (
-            f"first failure: {failure}" if failure else "check the model and its context limits"
-        )
-        raise LLMError(
-            f"Summary generation failed for all nodes (every summary call failed or returned empty; {detail})",
-            status_code=failure.status_code if failure is not None else None,
-        ) from failure
-    if not any(node.get("summary") for node in nodes):
-        raise GlosaError(
-            "Summary generation produced no summary for any node", code="SUMMARY_FAILED"
-        )
-    strip_internal_keys(structure)
+    ) as summaries:
+        summaries.finish()
 
 
 # --------------------------------------------------------------------------- description

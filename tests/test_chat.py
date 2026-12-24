@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import json
 import pickle
+import re
 import subprocess
 import sys
 
@@ -106,7 +107,7 @@ def test_single_turn_answer(mock_llm, llm):
         {"role": "user", "content": "What is it?"},
     ]
     assert body["tools"] == runner.specs
-    for key in ("stream", "prompt_cache_key", "tool_choice", "temperature", "max_tokens"):
+    for key in ("stream", "reasoning_effort", "tool_choice", "temperature", "max_tokens"):
         assert key not in body
     assert runner.calls == []
 
@@ -149,13 +150,28 @@ def test_optional_args_forwarded(mock_llm, llm):
     assert mock_llm.requests[0]["headers"]["x-trace"] == "abc"
 
 
-def test_prompt_cache_key_sent_only_when_given(mock_llm, llm):
-    mock_llm.enqueue(chat_response("a"), chat_response("b"))
-    chat(llm, FakeRunner())
-    chat(llm, FakeRunner(), prompt_cache_key="conv-1")
-    first, second = bodies(mock_llm)
-    assert "prompt_cache_key" not in first
-    assert second["prompt_cache_key"] == "conv-1"
+def test_prompt_cache_key_stays_the_same_for_a_conversation(mock_llm, llm):
+    mock_llm.default = lambda req: chat_response("a")
+    turn = [{"role": "user", "content": "q1"}]
+    later = [*turn, {"role": "assistant", "content": "a"}, {"role": "user", "content": "q2"}]
+    chat(llm, FakeRunner(), turn)
+    chat(llm, FakeRunner(), later)
+    chat(llm, FakeRunner(), [{"role": "user", "content": "q2"}])
+    chat(llm, FakeRunner(), turn, targeting="Documents: d2")
+    chat(llm, FakeRunner(), turn, prompt_cache_key="conv-1")
+    chat(llm, FakeRunner(), turn, extra_body={"prompt_cache_key": None})
+    keys = [body.get("prompt_cache_key") for body in bodies(mock_llm)]
+    assert re.fullmatch("glosa-[0-9a-f]{16}", keys[0])
+    assert keys[0] == keys[1] and len({keys[0], keys[2], keys[3]}) == 3
+    assert keys[4:] == ["conv-1", None]
+
+
+def test_the_backends_cache_key_beats_glosas_own(mock_llm):
+    mock_llm.default = lambda req: chat_response("a")
+    for value in ("mine", None):
+        backend = mock_llm.backend(extra_body={"prompt_cache_key": value})
+        chat(LLMClient(backend, lane="chat", sleep=lambda s: None), FakeRunner())
+    assert [b.get("prompt_cache_key") for b in bodies(mock_llm)] == ["mine", None]
 
 
 def test_runner_without_specs_sends_no_tools(mock_llm, llm):

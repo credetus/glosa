@@ -332,6 +332,7 @@ class Limits:
 
 
 DEFAULT_LIMITS = Limits()
+DEFAULT_CONCURRENCY = 16  # model calls at once while indexing
 
 
 @dataclass(frozen=True)
@@ -342,7 +343,7 @@ class IndexConfig:
     summary_model: str | None = None
     backend: Backend = field(default_factory=Backend)
     storage_path: Path = Path(".glosa")
-    summary_concurrency: int = 8
+    summary_concurrency: int = DEFAULT_CONCURRENCY
     summary_max_words: int = 150
     summary_reasoning_effort: str | None = None
     use_embedded_toc: bool = True

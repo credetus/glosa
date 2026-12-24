@@ -28,7 +28,8 @@ tokens read to reach any page. A node is never expanded past
 :func:`optimize_tree` runs up to :data:`MAX_ROUNDS` rounds of {merge_same_page,
 merge, merge_same_page, expand} until nothing changes, then renumbers the
 node ids in preorder. Expand calls run on a bounded thread pool and build their
-prompts there; all tree mutation happens on the calling thread, one decision at a
+prompts there, ahead of the summaries that may share it (a node's summary can start
+as soon as no later step can change its children); all tree mutation happens on the calling thread, one decision at a
 time in a fixed order (document order, then each expanded node's children), so the
 result never depends on which reply comes back first. Internal maps are keyed by
 ``id(node)``, and every walk is iterative.
@@ -41,19 +42,20 @@ import threading
 import unicodedata
 from collections import OrderedDict
 from collections.abc import Callable, Iterable, Iterator, Sequence
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import Future
 from typing import TYPE_CHECKING, Any, Protocol
 
+from .config import DEFAULT_CONCURRENCY
 from .errors import ConfigError, InvalidInputError, LLMError
 from .llm.json import parse_json_object
 from .summarize import (
     SUMMARY_MAX_WORDS,
     TOKENS_PER_WORD,
     UNTRUSTED_NOTE,
-    Finished,
+    CallPool,
+    Summaries,
     check_page_texts,
     neutralize_tags,
-    shutdown_pool,
 )
 from .text import clean_title, estimate_tokens
 from .tree import (
@@ -764,7 +766,7 @@ def _expand_prompt(title: Any, start: int, end: int, pages: Sequence[str], per_p
 
 
 class _Expander:
-    """One optimize run's expand machinery: the pool, the frozen set and the counters."""
+    """One optimize run's expand machinery: the calls, the frozen set and the counters."""
 
     def __init__(
         self,
@@ -775,7 +777,8 @@ class _Expander:
         model: str,
         usage: Usage | None,
         reasoning_effort: str | None,
-        concurrency: int,
+        pool: CallPool,
+        summaries: Summaries | None,
         budget: int,
         summary_words: int,
         do_merge: bool,
@@ -789,33 +792,15 @@ class _Expander:
         self.model = model
         self.usage = usage
         self.reasoning_effort = reasoning_effort
-        self.concurrency = concurrency
+        self.pool = pool
+        self.summaries = summaries
         self.budget = budget
         self.summary_words = summary_words
         self.do_merge = do_merge
         self.frozen = frozen
         self.stats = stats
         self.unread = unread
-        self.cancel = threading.Event()
-        self._pool: ThreadPoolExecutor | None = None
         self._page_tokens: list[int] | None = None
-
-    # -- pool
-
-    def _executor(self) -> ThreadPoolExecutor:
-        if self._pool is None:
-            self._pool = ThreadPoolExecutor(
-                max_workers=self.concurrency, thread_name_prefix="glosa-expand"
-            )
-        return self._pool
-
-    def close(self, exc: BaseException | None = None) -> None:
-        """Shut the pool down; after a failure ``exc``, calls not started are dropped."""
-        if exc is not None:
-            self.cancel.set()
-        if self._pool is not None:
-            shutdown_pool(self._pool, exc, self.llm)
-            self._pool = None
 
     @property
     def page_tokens(self) -> list[int]:
@@ -845,7 +830,7 @@ class _Expander:
     def _propose(self, title: Any, start: int, end: int, per_page: int) -> list[Node]:
         found: list[Any] = []
         for asked, (lo, hi) in enumerate(self._windows(start, end, per_page)):
-            if self.cancel.is_set():
+            if self.pool.cancelled.is_set():
                 return []
             if asked >= MAX_EXPAND_WINDOWS:
                 self._not_read(lo, end)
@@ -853,7 +838,7 @@ class _Expander:
             prompt = _expand_prompt(title, lo, hi, self.pages, per_page)
             try:
                 answer = self._ask(prompt)
-                if answer is None and not self.cancel.is_set():
+                if answer is None and not self.pool.cancelled.is_set():
                     answer = self._ask(prompt)  # a broken reply gets one more try
             except LLMError as err:
                 if err.fatal:
@@ -871,7 +856,7 @@ class _Expander:
         )
 
     def _not_read(self, lo: int, hi: int) -> None:
-        if self.unread is not None and not self.cancel.is_set():
+        if self.unread is not None and not self.pool.cancelled.is_set():
             self.unread.update(range(lo, hi + 1))
 
     # -- the tree half (calling thread)
@@ -921,6 +906,16 @@ class _Expander:
         self.stats.expands += 1
         return _kids(node)
 
+    def settled(self, nodes: list[Node]) -> None:
+        """Let the summaries start on ``nodes`` and the nodes below them, except the
+        collapsed ones over the trigger that expand has not decided yet."""
+        if self.summaries is not None:
+            self.summaries.final(
+                n
+                for n in iter_nodes(nodes)
+                if not is_frontier(n) or S(n) <= TRIGGER_PAGES or id(n) in self.frozen
+            )
+
     def run(self, structure: list[Node], trigger: int) -> bool:
         """One expand pass over the tree; returns whether any node was expanded.
 
@@ -941,16 +936,14 @@ class _Expander:
             for (node, _), after in zip(flat, [n for n, _ in flat[1:]] + [None])
         ]
         del flat, ancestry
-        running: set[Future[list[Node]]] = set()  # calls submitted and not finished
-        done = Finished()
-        window = 4 * self.concurrency  # answers held ahead of the next decision, at most
+        window = 4 * self.pool.size  # answers held ahead of the next decision, at most
         head = sub = 0
         changed = False
 
         while head < len(entries):
-            running = {f for f in running if not f.done()}
+            free = self.pool.free()
             # 1. start the model calls of the next entries, in order, while slots are free
-            while sub < len(entries) and len(running) < self.concurrency and sub - head < window:
+            while sub < len(entries) and free > 0 and sub - head < window:
                 entry = entries[sub]
                 sub += 1
                 assert entry is not None
@@ -963,11 +956,11 @@ class _Expander:
                 if job is None:
                     entry.state = _NO_CALL
                     continue
-                entry.future = done.watch(
-                    self._executor().submit(self._propose, node.get("title", ""), *job)
-                )
+                entry.future = self.pool.submit(self._propose, node.get("title", ""), *job)
                 entry.state = _ASKED
-                running.add(entry.future)
+                free -= 1
+            if self.summaries is not None:
+                self.summaries.start(free)
             # 2. apply every decision at the head whose answer is in
             while head < sub:
                 entry = entries[head]
@@ -987,6 +980,7 @@ class _Expander:
                         proposed = []  # a per-prompt failure: the node stays collapsed
                 if entry.state != _SKIP:
                     kids = self._decide(entry.node, proposed, entry.ancestors, entry.nxt, known)
+                    self.settled([entry.node])
                     if kids:
                         changed = True
                         lineage = [entry.node, *entry.ancestors]
@@ -994,9 +988,12 @@ class _Expander:
                             entries.append(_Entry(child, lineage, after))
                 entries[head] = None
                 head += 1
-            # 3. the head waits for its answer: block until some unfinished call ends
-            if head < sub and running:
-                for fut in done.wait():
+            # 3. the head waits for its answer, or the next entry for a slot that a summary
+            # holds: block until some unfinished call ends
+            if head < sub or (sub < len(entries) and self.pool.free() <= 0):
+                for fut in self.pool.ended():
+                    if self.summaries is not None and self.summaries.take(fut):
+                        continue
                     failure = fut.exception()
                     if isinstance(failure, LLMError) and failure.fatal:
                         raise failure  # no need to wait for the head: the run is over
@@ -1039,13 +1036,14 @@ def optimize_tree(
     llm: LLMClient | None,
     model: str | None,
     usage: Usage | None,
-    concurrency: int = 8,
+    concurrency: int = DEFAULT_CONCURRENCY,
     reasoning_effort: str | None = None,
     summary_words: int = SUMMARY_MAX_WORDS,
     max_rounds: int = MAX_ROUNDS,
     expand_budget_chars: int = EXPAND_BUDGET_CHARS,
     stats: dict[str, Any] | None = None,
     unread: set[int] | None = None,
+    summaries: Summaries | None = None,
 ) -> list[Node]:
     """Refine ``structure`` in place and return it.
 
@@ -1063,6 +1061,10 @@ def optimize_tree(
     same_page_dropped, expands, kept_collapsed), and ``unread`` the pages of long
     sections whose headings may be missing: the model refused the prompt, or the
     section is longer than ``MAX_EXPAND_WINDOWS`` prompts.
+
+    With ``summaries`` (a :class:`~glosa.summarize.Summaries` of the same tree) the
+    calls run on its pool, whose size replaces ``concurrency``, and the slots the outline
+    has no use for start summaries. The caller finishes and closes it.
     """
     if mode not in OPTIMIZE_MODES:
         raise ConfigError("optimize must be 'full', 'merge' or 'off'")
@@ -1091,15 +1093,19 @@ def optimize_tree(
 
     lines = _PageLines(page_texts)
     frozen: dict[int, Node] = {}  # id -> node; holding the node keeps its id from being reused
-    expander = (
-        _Expander(
+    pool = expander = None
+    if do_expand:
+        if summaries is None:
+            pool = CallPool(concurrency, llm, "glosa-expand")
+        expander = _Expander(
             page_texts,
             lines,
             llm=llm,  # type: ignore[arg-type]
             model=model,  # type: ignore[arg-type]
             usage=usage,
             reasoning_effort=reasoning_effort,
-            concurrency=concurrency,
+            pool=summaries.pool if summaries is not None else pool,  # type: ignore[arg-type]
+            summaries=summaries,
             budget=expand_budget_chars,
             summary_words=summary_words,
             do_merge=True,
@@ -1107,9 +1113,6 @@ def optimize_tree(
             stats=counters,
             unread=unread,
         )
-        if do_expand
-        else None
-    )
     try:
         for round_no in range(1, max_rounds + 1):
             counters.rounds = round_no
@@ -1118,15 +1121,18 @@ def optimize_tree(
             merged = merge(structure, ROUTING_COST, frozen, counters)
             if merged:  # a collapsed subtree can land on a sibling's pages
                 merge_same_page(structure, counters)
-            expanded = expander.run(structure, TRIGGER_PAGES) if expander is not None else False
+            expanded = False
+            if expander is not None:
+                expander.settled(structure)
+                expanded = expander.run(structure, TRIGGER_PAGES)
             if not (counters.same_page_merges > fused_before or merged or expanded):
                 break
     except BaseException as exc:
-        if expander is not None:
-            expander.close(exc)  # ends the calls in flight
+        if pool is not None:
+            pool.close(exc)  # ends the calls in flight
         raise
-    if expander is not None:
-        expander.close()
+    if pool is not None:
+        pool.close()
     write_node_id(structure)
     if stats is not None:
         stats.update(counters.as_dict())

@@ -215,7 +215,7 @@ def _flash(
     from .flash.api import flash_rejection_reason, prepare_structure
     from .optimize import optimize_tree
     from .pdf import PDFIUM_LOCK, damaged_streams, is_encrypted, open_pdf
-    from .summarize import call_on_worker, summarize_tree
+    from .summarize import Summaries, call_on_worker
 
     with PDFIUM_LOCK:
         pdf = open_pdf(path, limits)
@@ -253,19 +253,7 @@ def _flash(
     if reason is not None:
         raise DocumentRejected(reason)
     log.debug("glosa: flash outline with %d top-level nodes (%s)", len(structure), toc_source)
-    optimize_tree(
-        structure,
-        layout_texts,
-        mode=cfg.optimize,
-        llm=llm,
-        model=model,
-        usage=usage,
-        concurrency=cfg.summary_concurrency,
-        summary_words=cfg.summary_max_words,
-        unread=unread,
-    )
-    del layout_texts
-    summarize_tree(
+    with Summaries(
         structure,
         page_texts,
         llm=llm,
@@ -274,8 +262,20 @@ def _flash(
         concurrency=cfg.summary_concurrency,
         max_words=cfg.summary_max_words,
         reasoning_effort=cfg.summary_reasoning_effort,
-        split_shared_pages=True,
-    )
+    ) as summaries:
+        optimize_tree(
+            structure,
+            layout_texts,
+            mode=cfg.optimize,
+            llm=llm,
+            model=model,
+            usage=usage,
+            summary_words=cfg.summary_max_words,
+            unread=unread,
+            summaries=summaries,
+        )
+        del layout_texts
+        summaries.finish()
     return structure, page_texts, toc_source
 
 

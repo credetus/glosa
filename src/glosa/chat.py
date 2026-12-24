@@ -28,6 +28,7 @@ over the HTTP response, so closing one closes the connection.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import math
@@ -40,6 +41,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 from .config import RESERVED_BODY_KEYS
 from .errors import ConfigError, GlosaError, InvalidInputError, LLMError, is_foreign
 from .llm.json import loads_bounded
+from .llm.retry import OwnValue
 from .llm.usage import Usage
 from .text import clip
 
@@ -1188,6 +1190,12 @@ def _envelope(run: _Run, model: str) -> AttrDict:
 # --------------------------------------------------------------------------- entry point
 
 
+def _cache_key(*start: Any) -> str:
+    """A key for a conversation, from what every one of its requests starts with."""
+    text = json.dumps(start, sort_keys=True, default=str)
+    return "glosa-" + hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()[:16]
+
+
 def run_chat(
     messages: str | list[dict[str, Any]],
     *,
@@ -1226,7 +1234,8 @@ def run_chat(
         max_turns: the most model calls in the run (1..100).
         max_context_chars: when the messages exceed this many characters, the
             oldest tool results are elided before the next call.
-        prompt_cache_key: sent in the body only when given.
+        prompt_cache_key: helps the server to reuse its work on the start of the
+            conversation. By default a hash that stays the same for all its turns.
 
     Validation runs now; a stream starts on its first item. Raises
     :class:`~glosa.errors.InvalidInputError` for malformed input, and
@@ -1305,6 +1314,10 @@ def run_chat(
     if targeting and targeting.strip():
         work.append({"role": "user", "content": targeting})
     work.extend(history)
+
+    if "prompt_cache_key" not in (body or {}):
+        key = _cache_key(model, system, targeting, history[0] if history else None)
+        body = {**(body or {}), "prompt_cache_key": OwnValue(key)}
 
     kwargs: dict[str, Any] = {
         "model": model,

@@ -25,6 +25,7 @@ from glosa.errors import ConfigError, InvalidInputError, LLMError
 from glosa.llm import ChatResult, LLMClient, StreamHandle, Usage
 from glosa.llm import retry as retry_mod
 from glosa.llm.http import DECODE_STEP, _Inflater
+from glosa.llm.retry import LEAST_EFFORT, OwnValue
 from glosa.llm.sse import ResponseError
 from mock_llm import chat_response, sse_chunks
 
@@ -565,6 +566,93 @@ def test_refused_field_from_extra_body_and_stream_options(mock_llm):
     assert first["prompt_cache_key"] == "k1" and first["stream_options"] == {"include_usage": True}
     assert "prompt_cache_key" not in second and "stream_options" not in second
     assert second["stream"] is True and second["custom"] == 1
+
+
+# Fields glosa adds itself
+
+
+def _own(client, mock_llm, *replies, **kw):
+    """Send one request with glosa's own effort; returns the efforts of all attempts."""
+    before = len(mock_llm.requests)
+    mock_llm.enqueue(*replies)
+    client.complete(MSGS, model="m", reasoning_effort=LEAST_EFFORT, **kw)
+    return [r["json"].get("reasoning_effort") for r in mock_llm.requests[before:]]
+
+
+OK = chat_response("ok")
+
+
+def test_own_effort_moves_to_the_least_one_the_server_lists(mock_llm):
+    client, _ = make(mock_llm)
+    refusal = err_json(
+        "Unsupported value: 'reasoning_effort' does not support 'none' with this model. "
+        "Supported values are: 'minimal', 'low', 'medium', and 'high'.",
+        400,
+    )
+    assert _own(client, mock_llm, refusal, OK) == ["none", "minimal"]
+    assert _own(client, mock_llm, OK) == ["minimal"]  # remembered
+    literal = {"loc": ["body", "reasoning_effort"], "msg": "Input should be 'low' or 'high'"}
+    other, _ = make(mock_llm, backend=mock_llm.backend(api_key="another-key"))
+    assert _own(other, mock_llm, {"status": 422, "json": {"detail": [literal]}}, OK) == [
+        "minimal",
+        "low",
+    ]
+
+
+@pytest.mark.parametrize(
+    "refusal",
+    [
+        err_json("Unrecognized request argument supplied: reasoning_effort", 400),
+        err_json("Budget 0 is invalid. This model only works in thinking mode.", 400),
+        {"json": {"error": {"message": "Thinking cannot be turned off", "code": 400}}},
+    ],
+)
+def test_own_effort_is_left_out_when_refused(mock_llm, refusal):
+    client, _ = make(mock_llm)
+    assert _own(client, mock_llm, refusal, OK) == ["none", None]
+    assert _own(client, mock_llm, OK) == [None]
+    mock_llm.enqueue(OK)  # an effort the caller sets is still sent
+    client.complete(MSGS, model="m", reasoning_effort="high")
+    assert mock_llm.requests[-1]["json"]["reasoning_effort"] == "high"
+
+
+def test_a_refused_prompt_is_not_blamed_on_glosas_own_field(mock_llm):
+    client, _ = make(mock_llm)
+    too_long = err_json("This model's maximum context length is 8192 tokens", 400)
+    with pytest.raises(LLMError, match="maximum context length"):
+        _own(client, mock_llm, too_long, too_long)
+    assert len(mock_llm.requests) == 2  # asked again once, without the field
+    assert _own(client, mock_llm, OK) == ["none"]
+    with pytest.raises(LLMError):
+        _own(client, mock_llm, too_long)  # the server is known to take it: not asked again
+    assert len(mock_llm.requests) == 4
+
+
+@pytest.mark.parametrize(
+    ("backend", "sent"),
+    [
+        ({"reasoning_effort": "high"}, "high"),
+        ({"extra_body": {"reasoning_effort": "low"}}, "low"),
+        ({"extra_body": {"reasoning_effort": None}}, None),
+        ({"extra_body": {"reasoning": {"effort": "low"}}}, None),
+        ({"extra_body": {"chat_template_kwargs": {"enable_thinking": True}}}, None),
+    ],
+)
+def test_the_callers_effort_beats_glosas_own(mock_llm, backend, sent):
+    client, _ = make(mock_llm, backend=mock_llm.backend(**backend))
+    assert _own(client, mock_llm, OK) == [sent]
+
+
+def test_own_field_refused_in_a_stream(mock_llm):
+    client, _ = make(mock_llm)
+    body = {"prompt_cache_key": OwnValue("k1")}
+    in_stream = {"sse": [{"error": {"message": "bad request", "code": 400}}]}
+    mock_llm.enqueue(in_stream, {"sse": sse_chunks("one")}, {"sse": sse_chunks("two")})
+    for text in ("one", "two"):
+        events = client.stream(MSGS, model="m", extra_body=body)
+        assert "".join(e["text"] for e in events if e["type"] == "content") == text
+    keys = [r["json"].get("prompt_cache_key") for r in mock_llm.requests]
+    assert keys == ["k1", None, None]
 
 
 def test_echoed_input_does_not_drop_fields(mock_llm):

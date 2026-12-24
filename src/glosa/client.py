@@ -128,7 +128,7 @@ class GlosaClient:
     Args:
         index: indexing settings, a dict with the keys ``model``,
             ``summary_model``, ``backend``, ``storage_path`` (default
-            ``./.glosa``), ``summary_concurrency`` (8), ``summary_max_words``
+            ``./.glosa``), ``summary_concurrency`` (16), ``summary_max_words``
             (150), ``summary_reasoning_effort``, ``use_embedded_toc`` (True),
             ``optimize`` (``"full"``, ``"merge"`` or ``"off"``) and the
             standard-mode knobs ``toc_check_page_num``,

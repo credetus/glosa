@@ -30,7 +30,7 @@ from collections.abc import Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
 from typing import TYPE_CHECKING, Any
 
-from .config import DEFAULT_LIMITS, Backend, IndexConfig, Limits
+from .config import DEFAULT_CONCURRENCY, DEFAULT_LIMITS, Backend, IndexConfig, Limits
 from .errors import (
     ConfigError,
     DocumentRejected,
@@ -421,7 +421,7 @@ def md_to_tree(
     if_add_doc_description: bool | str = "no",
     if_add_node_text: bool | str = "no",
     if_add_node_id: bool | str = "yes",
-    concurrency: int = 8,
+    concurrency: int = DEFAULT_CONCURRENCY,
     limits: Limits | dict[str, Any] | None = DEFAULT_LIMITS,
     summary_model: str | None = None,
     llm: LLMClient | None = None,

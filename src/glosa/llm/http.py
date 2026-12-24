@@ -53,8 +53,12 @@ __all__ = ["ChatResult", "LLMClient", "RunClient", "StreamHandle"]
 
 log = logging.getLogger("glosa.llm")
 
-MAX_CONNECTIONS = 32
-MAX_KEEPALIVE_CONNECTIONS = 8
+MAX_CONNECTIONS = 64  # the highest index.summary_concurrency
+MAX_KEEPALIVE_CONNECTIONS = 16
+# Body fields by which a caller controls thinking; glosa then adds no effort of its own.
+THINKING_KEYS = frozenset(
+    ("reasoning", "thinking", "think", "enable_thinking", "chat_template_kwargs")
+)
 # Error bodies are read only this far (enough for any error message).
 ERROR_BODY_BYTES = 64 * 1024
 # A stream may carry this many times max_response_bytes on the wire (JSON
@@ -224,6 +228,7 @@ class _Call:
         "dropped",
         "headers",
         "model",
+        "own",
         "payload",
         "pending",
         "secrets",
@@ -246,6 +251,10 @@ class _Call:
         self.attempt = 0  # retries spent on the ladder
         self.dropped: set[str] = set()  # optional fields not sent (memo + refusals)
         self.pending: set[str] = set()  # refused in this call; remembered on success
+        # Fields glosa added itself -> how the value came about: "known" (the server
+        # took it before), "new", "named" (the server refused another value by name) or
+        # "guess" (left out after a refusal that named nothing).
+        self.own: dict[str, str] = {}
         self.payload: bytes | None = None
         # time.monotonic() by which the current attempt must be done (set at each send)
         self.deadline = math.inf
@@ -258,7 +267,7 @@ class LLMClient:
     """Chat Completions client for one OpenAI-compatible backend.
 
     Thread-safe: one instance serves many worker threads. The underlying
-    ``httpx.Client`` (max 32 connections, 8 kept alive, redirects never
+    ``httpx.Client`` (max 64 connections, 16 kept alive, redirects never
     followed) is created on first use; :meth:`close` releases it, and a later
     call creates a fresh one.
 
@@ -482,7 +491,10 @@ class LLMClient:
             raise InvalidInputError("response_format must be a dict")
 
         body: dict[str, Any] = {"model": model, "messages": messages}
-        if reasoning_effort is None:
+        if reasoning_effort is None or (
+            isinstance(reasoning_effort, _retry.OwnValue)
+            and self._backend.reasoning_effort is not None
+        ):
             reasoning_effort = self._backend.reasoning_effort
         for key, value in (
             ("tools", tools),
@@ -514,8 +526,18 @@ class LLMClient:
             for key, value in extra.items():
                 if value is None:
                     body.pop(key, None)  # None removes a field (e.g. a backend default)
-                else:
+                elif not isinstance(value, _retry.OwnValue) or key not in (
+                    self._backend.extra_body or ()
+                ):
                     body[key] = value
+        own: dict[str, str] = {}
+        for key in [k for k, v in body.items() if isinstance(v, _retry.OwnValue)]:
+            send, known = _retry.own_value(self.base_url, model, key, body[key])
+            if send is None or (key == "reasoning_effort" and not THINKING_KEYS.isdisjoint(body)):
+                del body[key]
+            else:
+                body[key] = _retry.OwnValue(send)
+                own[key] = "known" if known else "new"
 
         merged: dict[str, tuple[str, str]] = {
             "accept": ("Accept", "text/event-stream" if stream else "application/json")
@@ -531,6 +553,7 @@ class LLMClient:
             secrets = tuple(v for v in extra_headers.values() if len(v) >= 8)
 
         call = _Call(model, body, list(merged.values()), stream, secrets)
+        call.own = own
         refused = _retry.refused_fields(self.base_url, model)
         if refused:
             call.dropped.update(refused)
@@ -671,9 +694,6 @@ class LLMClient:
 
             status = resp.status_code
             if 200 <= status < 300:
-                if call.pending:
-                    _retry.remember_refused(self.base_url, call.model, call.pending)
-                    call.pending = set()
                 return resp
 
             headers = resp.headers
@@ -693,16 +713,8 @@ class LLMClient:
                 )
             detail, hint = _retry.error_detail(raw, reason)
             del raw
-            if status in (400, 422):
-                named = _retry.named_fields(hint, self._sent_refusable(call))
-                if named:
-                    log.debug(
-                        "HTTP %d refused %s; resending without it", status, ", ".join(sorted(named))
-                    )
-                    call.dropped |= named
-                    call.pending |= named
-                    call.payload = None
-                    continue  # not counted against the retry ladder
+            if self._give_way(call, status, hint):
+                continue  # not counted against the retry ladder
             self._fail(
                 call,
                 what=f"HTTP {status}",
@@ -711,6 +723,52 @@ class LLMClient:
                 retryable=_retry.status_retryable(status, headers),
                 headers=headers,
             )
+
+    def _give_way(self, call: _Call, status: int | None, hint: str) -> bool:
+        """Change what the server may have refused the request for; False when it did not
+        refuse the request itself, or nothing is left to change.
+
+        A field the refusal names is left out, or sent with the next effort the
+        refusal lists when glosa chose the effort. A refusal that names none may still
+        be about a field glosa added: those go, once, unless the server took them before.
+        """
+        if status not in (400, 422):
+            return False
+        body = call.body or {}
+        named = _retry.named_fields(hint, self._sent_refusable(call))
+        if not named:
+            guess = {f for f, how in call.own.items() if how == "new" and f not in call.dropped}
+            if not guess:
+                return False
+            call.own.update(dict.fromkeys(guess, "guess"))
+            call.dropped |= guess
+        for field in named:
+            if field in call.own:
+                call.own[field] = "named"
+                effort = (
+                    _retry.next_effort(hint, body[field]) if field == "reasoning_effort" else None
+                )
+                if effort is not None:
+                    body[field] = _retry.OwnValue(effort)
+                    continue
+            else:
+                call.pending.add(field)
+            call.dropped.add(field)
+        log.debug("HTTP %d refused %s; resending", status, ", ".join(sorted(named)) or "the request")
+        call.payload = None
+        return True
+
+    def _remember(self, call: _Call) -> None:
+        """The server answered ``call``: keep what that says about its optional fields."""
+        if call.pending:
+            _retry.remember_refused(self.base_url, call.model, call.pending)
+            call.pending = set()
+        for field, how in call.own.items():
+            if how != "known":
+                value = None if field in call.dropped else (call.body or {}).get(field)
+                _retry.remember_own(
+                    self.base_url, call.model, field, value, certain=how == "named"
+                )
 
     def _check_deadline(self, call: _Call) -> None:
         if time.monotonic() > call.deadline:
@@ -912,10 +970,13 @@ class LLMClient:
             finally:
                 _release(resp)
             if failure is None:
+                self._remember(call)
                 done = cast(ChatResult, result)
                 if usage is not None:
                     usage.add(done.usage, model=done.model)
                 return done
+            if self._give_way(call, failure[2], failure[1]):
+                continue
             self._fail(
                 call,
                 what=failure[0],
@@ -1195,6 +1256,7 @@ class StreamHandle:
                         for event in asm.feed(obj):
                             if not yielded:
                                 yielded = True
+                                client._remember(call)
                                 call.payload = None  # no retry from here on: free the request
                             paused = time.monotonic()
                             yield event
@@ -1228,12 +1290,15 @@ class StreamHandle:
                 self._response = None
                 _release(resp)
             if failure is None and result is not None:
+                client._remember(call)
                 self.result = result
                 if self._usage is not None:
                     self._usage.add(result.usage, model=result.model)
                 return
             if self._closed or failure is None:
                 return
+            if not yielded and client._give_way(call, failure[2], failure[1]):
+                continue
             client._fail(
                 call,
                 what=failure[0],
