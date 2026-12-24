@@ -31,7 +31,7 @@ from urllib.parse import parse_qsl, urlsplit, urlunsplit
 
 from .._version import __version__
 from ..config import DEFAULT_LIMITS, RESERVED_BODY_KEYS, Backend, Limits, validate_base_url
-from ..errors import ConfigError, InvalidInputError, LLMError
+from ..errors import CallCancelled, ConfigError, GlosaError, InvalidInputError, LLMError
 from ..text import scrub_surrogates
 from . import retry as _retry
 from .json import loads_bounded
@@ -49,7 +49,7 @@ from .usage import Usage
 if TYPE_CHECKING:  # httpx is imported where a request needs it (see _http)
     import httpx
 
-__all__ = ["ChatResult", "LLMClient", "StreamHandle"]
+__all__ = ["ChatResult", "LLMClient", "RunClient", "StreamHandle"]
 
 log = logging.getLogger("glosa.llm")
 
@@ -95,6 +95,7 @@ def _after_fork_in_child() -> None:
     for client in list(_CLIENTS):
         client._lock = threading.Lock()
         client._http_client = None
+        client._cancelled = threading.Event()  # its lock may have been held at the fork
 
 
 if hasattr(os, "register_at_fork"):
@@ -342,11 +343,41 @@ class LLMClient:
             [api_key or ""], [v for _, v in backend.headers] + query_parts
         )
 
-        self._lock = threading.Lock()
-        self._http_client: httpx.Client | None = None
+        self._tls: list[Any] = [None]  # one TLS context, shared with every scoped client
+        self._reset()
         _CLIENTS.add(self)
 
     # ----------------------------------------------------------------- plumbing
+
+    def _reset(self) -> None:
+        """The mutable part of a client: its lock, pool and cancel flag."""
+        self._lock = threading.Lock()
+        self._http_client: httpx.Client | None = None
+        self._cancelled = threading.Event()  # only a RunClient ever sets it
+
+    def scoped(self) -> RunClient:
+        """A client for one run: these settings, but connections of its own, so
+        :meth:`RunClient.cancel` ends that run's calls and nobody else's."""
+        run = RunClient.__new__(RunClient)
+        run.__dict__.update(self.__dict__)
+        run._reset()
+        run._streams = []
+        return run
+
+    def _extensions(self) -> dict[str, Any]:
+        """The httpx request extensions."""
+        return {}
+
+    def _check_cancelled(self) -> None:
+        if self._cancelled.is_set():
+            raise CallCancelled("the run was cancelled")
+
+    def _pause(self, seconds: float) -> None:
+        """The wait before a retry; a cancel ends it."""
+        if self._sleep is time.sleep:
+            self._cancelled.wait(seconds)
+        else:
+            self._sleep(seconds)
 
     @staticmethod
     def _secret_values(keys: Sequence[str], header_values: Sequence[str]) -> tuple[str, ...]:
@@ -365,10 +396,14 @@ class LLMClient:
             import httpx
 
             with self._lock:
+                self._check_cancelled()  # no new pool once cancel() ran
                 client = self._http_client
                 if client is None:
                     b = self._backend
+                    if self._tls[0] is None:  # loading the CA bundle is most of a client's cost
+                        self._tls[0] = httpx.create_ssl_context()
                     client = httpx.Client(
+                        verify=self._tls[0],
                         timeout=httpx.Timeout(
                             connect=b.connect_timeout,
                             # One silent read never outlasts the whole attempt's budget.
@@ -384,6 +419,15 @@ class LLMClient:
                     )
                     self._http_client = client
         return client
+
+    def _drop_pool(self) -> None:
+        """Forget the connection pool after an exception that is not glosa's own (a time limit, Ctrl-C).
+
+        It may have landed inside httpcore, between taking the pool's lock and giving it
+        back: every later request would then wait for that lock forever. The old pool is
+        not closed, since closing takes the same lock; calls that still use it go on.
+        """
+        self._http_client = None
 
     def close(self) -> None:
         """Close pooled connections. The client stays usable (a new pool is made on demand)."""
@@ -546,6 +590,7 @@ class LLMClient:
         gets at most :data:`~glosa.llm.retry.SOFT_RETRIES` retries, and running out
         is not ``exhausted`` (so indexing absorbs it per prompt instead of aborting).
         """
+        self._check_cancelled()  # the failure is most likely cancel() closing the connection
         limit = min(self.max_retries, _retry.SOFT_RETRIES) if soft else self.max_retries
         total = limit + 1
         n = call.attempt + 1
@@ -553,7 +598,7 @@ class LLMClient:
             wait = _retry.delay(call.attempt, headers, self.retry_cap)
             log.debug("LLM request %s (attempt %d/%d); retrying in %.2fs", what, n, total, wait)
             call.attempt += 1
-            self._sleep(wait)
+            self._pause(wait)
             return
         log.debug("LLM request failed: %s (attempt %d/%d)", what, n, total)
         message = f"LLM request failed: {what} (attempt {n}/{total})"
@@ -580,6 +625,7 @@ class LLMClient:
         total = self.max_retries + 1
         reopened = 0
         while True:
+            self._check_cancelled()
             if cancelled is not None and cancelled():
                 return None
             if call.payload is None:
@@ -588,7 +634,11 @@ class LLMClient:
             client = self._http()
             try:
                 request = client.build_request(
-                    "POST", self._url, content=call.payload, headers=call.headers
+                    "POST",
+                    self._url,
+                    content=call.payload,
+                    headers=call.headers,
+                    extensions=self._extensions(),
                 )
                 log.debug(
                     "POST chat/completions model=%s stream=%s attempt %d/%d",
@@ -600,6 +650,7 @@ class LLMClient:
                 call.deadline = time.monotonic() + self._total_timeout
                 resp = client.send(request, stream=True)
             except httpx.TransportError as exc:
+                _retry.reraise_caller_timeout(exc)
                 failure = (type(exc).__name__, str(exc), _retry.exception_retryable(exc))
             except httpx.HTTPError as exc:  # e.g. an invalid URL: not retryable
                 failure = (type(exc).__name__, str(exc), False)
@@ -766,6 +817,7 @@ class LLMClient:
             for obj in self._sse(resp, call):
                 if obj is DONE:
                     done = True
+                    _release(resp)  # as in StreamHandle._run
                     break
                 asm.feed(obj)
             return asm.finish(done=done)
@@ -825,6 +877,16 @@ class LLMClient:
             extra_body=extra_body,
             extra_headers=extra_headers,
         )
+        try:
+            return self._complete(call, usage)
+        except GlosaError:
+            raise
+        except BaseException:
+            self._drop_pool()
+            raise
+
+    def _complete(self, call: _Call, usage: Usage | None) -> ChatResult:
+        """Send ``call`` until it succeeds or fails for good."""
         while True:
             resp = self._open(call)
             assert resp is not None  # no cancel hook was given
@@ -837,6 +899,7 @@ class LLMClient:
             except ResponseError as err:
                 failure = (err.kind, err.detail, err.status_code, err.retryable, err.soft)
             except httpx.TransportError as exc:
+                _retry.reraise_caller_timeout(exc)
                 failure = (
                     type(exc).__name__,
                     str(exc),
@@ -916,6 +979,80 @@ class LLMClient:
 _INVALID = object()
 
 
+class RunClient(LLMClient):
+    """An :class:`LLMClient` for one run (made by :meth:`LLMClient.scoped`).
+
+    :meth:`cancel` ends the run's calls from any thread: connections are shut
+    down (a call blocked on the model returns at once), waits before a retry
+    end, and later calls raise :class:`~glosa.errors.CallCancelled` without a
+    request. Only a connect or TLS handshake in progress runs on, for at most
+    ``connect_timeout`` per address; nothing is sent on that connection. As a
+    context manager it cancels when the block raises and closes otherwise.
+    """
+
+    _active = 0
+    _streams: list[Any]  # the connections still open
+
+    def _extensions(self) -> dict[str, Any]:
+        return {"trace": self._trace}
+
+    def _trace(self, event: str, info: Mapping[str, Any]) -> None:
+        """httpx's ``trace`` hook: note every connection this client opens.
+
+        It runs on the connecting thread before the request is written, so once
+        cancel() was called a new connection is shut down with nothing sent on it.
+        """
+        if not event.endswith(".complete"):
+            return
+        stream = info.get("return_value")
+        if hasattr(stream, "get_extra_info"):  # connect_tcp or start_tls
+            with self._lock:
+                # Closed ones are dropped here, not by a WeakSet: Python swallows what a
+                # signal handler raises inside a weakref callback, a time limit included.
+                self._streams = [s for s in self._streams if _is_open(s)]
+                self._streams.append(stream)
+                cancelled = self._cancelled.is_set()
+            if cancelled:
+                _shut(stream)
+
+    def complete(self, *args: Any, **kwargs: Any) -> ChatResult:
+        with self._lock:
+            self._active += 1
+        try:
+            return super().complete(*args, **kwargs)
+        finally:
+            with self._lock:
+                self._active -= 1
+                last = self._cancelled.is_set() and not self._active
+            if last:
+                self.close()
+
+    def cancel(self) -> None:
+        """End every call of this run, for good (idempotent, thread-safe)."""
+        self._cancelled.set()
+        with self._lock:
+            streams = list(self._streams)
+            idle = not self._active
+        for stream in streams:
+            _shut(stream)
+        # Sockets are closed only when no call uses them: closing one under a
+        # reader could hand its descriptor number to another run's connection.
+        if idle:
+            self.close()
+
+    def _drop_pool(self) -> None:
+        """Nothing: this client's calls run on workers, where no signal lands, and cancel() closes the pool."""
+
+    def __enter__(self) -> RunClient:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        if exc and exc[0] is not None:
+            self.cancel()
+        else:
+            self.close()
+
+
 class StreamHandle:
     """Iterator over the delta events of one streamed reply.
 
@@ -965,8 +1102,10 @@ class StreamHandle:
         self._running = True
         try:
             return next(gen)
-        except BaseException:
+        except BaseException as exc:
             self._closed = True
+            if not isinstance(exc, (StopIteration, GlosaError)):
+                self._client._drop_pool()
             self._release()
             raise
         finally:
@@ -993,7 +1132,11 @@ class StreamHandle:
             if resp is not None:
                 _abort(resp)
             return
-        self._shutdown()
+        try:
+            self._shutdown()
+        except BaseException:
+            self._client._drop_pool()
+            raise
 
     def _shutdown(self) -> None:
         gen, self._gen = self._gen, None
@@ -1017,11 +1160,8 @@ class StreamHandle:
     def __exit__(self, *exc: object) -> None:
         self.close()
 
-    def __del__(self) -> None:
-        try:
-            self.close()
-        except Exception:  # noqa: S110 - best effort at garbage collection
-            pass
+    # No __del__: a dropped stream's generator closes its response, and a time limit
+    # that a signal handler raises inside a finalizer would be lost.
 
     def __repr__(self) -> str:
         state = "done" if self.result is not None else ("closed" if self._closed else "open")
@@ -1050,7 +1190,8 @@ class StreamHandle:
                     for obj in client._sse(resp, call):
                         if obj is DONE:
                             done = True
-                            break
+                            _release(resp)  # here, not in a dropped generator's finalizer, where a
+                            break  # time limit would be lost
                         for event in asm.feed(obj):
                             if not yielded:
                                 yielded = True
@@ -1071,6 +1212,7 @@ class StreamHandle:
                 if self._closed:
                     return
                 if isinstance(exc, httpx.TransportError):
+                    _retry.reraise_caller_timeout(exc)
                     failure = (
                         type(exc).__name__,
                         str(exc),
@@ -1104,15 +1246,35 @@ class StreamHandle:
             )
 
 
+def _is_open(stream: Any) -> bool:
+    sock = stream.get_extra_info("socket")
+    return sock is not None and sock.fileno() != -1
+
+
+def _shut(stream: Any) -> None:
+    """End a connection (best effort) so a thread blocked on it returns at once.
+
+    POSIX: shutdown wakes the reader and close() would not. Windows: only
+    close() does. ``socket.socket.shutdown`` is called even for a TLS socket:
+    ``SSLSocket.shutdown`` drops the TLS layer first, and a write in another
+    thread at that moment would go out unencrypted.
+    """
+    try:
+        sock = stream.get_extra_info("socket")
+        if sock is None:
+            return
+        try:
+            socket.socket.shutdown(sock, socket.SHUT_RDWR)
+        finally:
+            if os.name == "nt":
+                sock.close()
+    except Exception:  # noqa: S110 - closed already, or no socket to shut
+        pass
+
+
 def _abort(resp: httpx.Response) -> None:
     """Shut the socket down so a read blocked in another thread returns, then close."""
-    try:
-        stream = resp.extensions.get("network_stream")
-        sock = stream.get_extra_info("socket") if stream is not None else None
-        if sock is not None:
-            sock.shutdown(socket.SHUT_RDWR)
-    except Exception:  # noqa: S110 - best effort; close() below still runs
-        pass
+    _shut(resp.extensions.get("network_stream"))
     try:
         _release(resp)
     except Exception:  # noqa: S110

@@ -241,15 +241,17 @@ def test_keyboard_interrupt_returns_without_waiting_for_calls():
     assert wait_for_threads("glosa-summary") == []  # they finish on their own
 
 
-def test_wait_first():
+def test_finished_wakes_for_the_first_call():
     from concurrent.futures import ThreadPoolExecutor
 
-    assert S.wait_first([]) == set()
+    release = threading.Event()
     with ThreadPoolExecutor(2) as pool:
-        slow = pool.submit(time.sleep, 0.6)
-        fast = pool.submit(time.sleep, 0.05)
-        assert S.wait_first([slow, fast]) == {fast}  # wakes for the first, not the slowest
-        assert S.wait_first({slow}) == {slow}
+        done = S.Finished()
+        slow = done.watch(pool.submit(release.wait, 10))
+        fast = done.watch(pool.submit(lambda: 1))
+        assert done.wait() == [fast]  # wakes for the first, not the slowest
+        release.set()
+        assert done.wait() == [slow]
 
 
 def test_concurrency_bound(mock_llm):

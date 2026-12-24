@@ -174,7 +174,7 @@ def _flash(
     from .flash.api import flash_rejection_reason, prepare_structure
     from .optimize import optimize_tree
     from .pdf import PDFIUM_LOCK, open_pdf
-    from .summarize import summarize_tree
+    from .summarize import call_on_worker, summarize_tree
 
     with PDFIUM_LOCK:
         pdf = open_pdf(path, limits)
@@ -199,7 +199,10 @@ def _flash(
     _clean_pages(page_texts, limits)
     structure, toc_source = prepare_structure(result, max_title_chars=limits.max_title_chars)
     del result
-    gc.collect()  # collect the layout graph's leftover cycles so its memory is released before the model phase
+    # Collect the layout graph's leftover cycles, so its memory is released before the
+    # model phase. On a worker: a signal that arrives during a collection is delivered
+    # inside whatever weakref callback runs next, where Python drops the exception.
+    call_on_worker(gc.collect, None)
     reason = flash_rejection_reason(structure, toc_source)
     if reason is not None:
         raise DocumentRejected(reason)
@@ -299,7 +302,7 @@ def submit_document(
         GlosaError: other failures (``usage`` attached).
     """
     from .flash.api import clean_titles
-    from .summarize import generate_description
+    from .summarize import generate_description, run_scope
     from .tree import check_page_bounds, structure_for_output
 
     mode = _check_mode(mode)
@@ -315,21 +318,22 @@ def submit_document(
         build = _flash if mode == "flash" else _standard
         # flash refines and summarizes with the summary model; standard builds the
         # outline with the index model (its summaries use cfg.summary_model).
-        structure, page_texts, toc_source = build(
-            path,
-            cfg=cfg,
-            limits=limits,
-            llm=llm,
-            model=summary_model if mode == "flash" else index_model,
-            usage=usage,
-        )
-        description = generate_description(
-            structure,
-            llm=llm,
-            model=summary_model,
-            usage=usage,
-            max_input_chars=limits.max_description_input_chars,
-        )
+        with run_scope(llm) as run_llm:  # leaving with an error ends this run's calls
+            structure, page_texts, toc_source = build(
+                path,
+                cfg=cfg,
+                limits=limits,
+                llm=run_llm,
+                model=summary_model if mode == "flash" else index_model,
+                usage=usage,
+            )
+            description = generate_description(
+                structure,
+                llm=run_llm,
+                model=summary_model,
+                usage=usage,
+                max_input_chars=limits.max_description_input_chars,
+            )
         clean_titles(structure, limits.max_title_chars)
         check_page_bounds(structure, len(page_texts))
         tree = structure_for_output(structure, summary=True)

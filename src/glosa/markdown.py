@@ -41,12 +41,13 @@ from .errors import (
 )
 from .summarize import (
     UNTRUSTED_NOTE,
+    Finished,
     fallback_summary,
     generate_description,
     neutralize_tags,
     parse_summary,
+    run_scope,
     shutdown_pool,
-    wait_first,
 )
 from .text import clean_title, estimate_tokens, scrub_surrogates
 
@@ -367,6 +368,7 @@ class _Summaries:
         failure: LLMError | None = None
         todo = iter(nodes)
         in_flight: dict[Future[Any], _Heading] = {}
+        done = Finished()
         pool = ThreadPoolExecutor(max_workers=self.concurrency, thread_name_prefix="glosa-markdown")
         try:
             while True:
@@ -374,10 +376,10 @@ class _Summaries:
                     node = next(todo, None)
                     if node is None:
                         break
-                    in_flight[pool.submit(self._one, node)] = node
+                    in_flight[done.watch(pool.submit(self._one, node))] = node
                 if not in_flight:
                     break
-                for fut in wait_first(in_flight):  # short waits: Ctrl-C is honoured
+                for fut in done.wait():
                     node = in_flight.pop(fut)
                     outcome = fut.result()  # a fatal LLMError propagates from here
                     if outcome is None:
@@ -388,7 +390,7 @@ class _Summaries:
                         failure = err
         except BaseException as exc:
             self.cancel.set()  # workers not started yet return without a call
-            shutdown_pool(pool, exc)  # an interrupt does not wait for the calls in flight
+            shutdown_pool(pool, exc, self.llm)  # ends the calls in flight
             raise
         shutdown_pool(pool, None)
         if not answered:
@@ -515,9 +517,10 @@ def md_to_tree(
                         backend_obj or Backend(), lane="index", limits=limits
                     )
                 assert model_name is not None
-                _Summaries(
-                    content, llm=client, model=model_name, usage=usage, concurrency=concurrency
-                ).run(long_nodes)
+                with run_scope(client) as run_llm:
+                    _Summaries(
+                        content, llm=run_llm, model=model_name, usage=usage, concurrency=concurrency
+                    ).run(long_nodes)
             del long_nodes
 
         structure = _output(roots, content, add_id=add_id, add_text=add_text)
@@ -532,13 +535,14 @@ def md_to_tree(
                         backend_obj or Backend(), lane="index", limits=limits
                     )
                 assert model_name is not None
-                text_desc = generate_description(
-                    structure,
-                    llm=client,
-                    model=model_name,
-                    usage=usage,
-                    max_input_chars=limits.max_description_input_chars,
-                )
+                with run_scope(client) as run_llm:
+                    text_desc = generate_description(
+                        structure,
+                        llm=run_llm,
+                        model=model_name,
+                        usage=usage,
+                        max_input_chars=limits.max_description_input_chars,
+                    )
             result["doc_description"] = text_desc
         result["line_count"] = line_count
         result["structure"] = structure

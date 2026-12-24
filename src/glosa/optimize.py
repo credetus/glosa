@@ -50,10 +50,10 @@ from .summarize import (
     SUMMARY_MAX_WORDS,
     TOKENS_PER_WORD,
     UNTRUSTED_NOTE,
+    Finished,
     check_page_texts,
     neutralize_tags,
     shutdown_pool,
-    wait_first,
 )
 from .text import clean_title, estimate_tokens
 from .tree import (
@@ -808,7 +808,7 @@ class _Expander:
         if exc is not None:
             self.cancel.set()
         if self._pool is not None:
-            shutdown_pool(self._pool, exc)
+            shutdown_pool(self._pool, exc, self.llm)
             self._pool = None
 
     @property
@@ -908,6 +908,7 @@ class _Expander:
         ]
         del flat, ancestry
         running: set[Future[list[Node]]] = set()  # calls submitted and not finished
+        done = Finished()
         window = 4 * self.concurrency  # answers held ahead of the next decision, at most
         head = sub = 0
         changed = False
@@ -928,7 +929,9 @@ class _Expander:
                 if job is None:
                     entry.state = _NO_CALL
                     continue
-                entry.future = self._executor().submit(self._propose, node.get("title", ""), *job)
+                entry.future = done.watch(
+                    self._executor().submit(self._propose, node.get("title", ""), *job)
+                )
                 entry.state = _ASKED
                 running.add(entry.future)
             # 2. apply every decision at the head whose answer is in
@@ -959,7 +962,7 @@ class _Expander:
                 head += 1
             # 3. the head waits for its answer: block until some unfinished call ends
             if head < sub and running:
-                for fut in wait_first(running):
+                for fut in done.wait():
                     failure = fut.exception()
                     if isinstance(failure, LLMError) and failure.fatal:
                         raise failure  # no need to wait for the head: the run is over
@@ -1082,7 +1085,7 @@ def optimize_tree(
                 break
     except BaseException as exc:
         if expander is not None:
-            expander.close(exc)  # waits for the calls in flight, unless interrupted
+            expander.close(exc)  # ends the calls in flight
         raise
     if expander is not None:
         expander.close()

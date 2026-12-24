@@ -23,9 +23,11 @@ import heapq
 import json
 import re
 import threading
-from collections.abc import Iterable, Iterator, Sequence
-from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
-from typing import TYPE_CHECKING, Any
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import AbstractContextManager, nullcontext
+from queue import Empty, SimpleQueue
+from typing import TYPE_CHECKING, Any, TypeVar
 
 from .errors import ConfigError, GlosaError, InvalidInputError, LLMError
 from .llm.json import parse_json_object
@@ -39,6 +41,7 @@ if TYPE_CHECKING:  # pragma: no cover
 __all__ = [
     "DESCRIPTION_MAX_CHARS",
     "FALLBACK_SUMMARY_CHARS",
+    "Finished",
     "PROMPT_HEADINGS_MAX_CHARS",
     "PROMPT_TITLE_MAX_CHARS",
     "SUMMARY_INTRO_MAX_PAGES",
@@ -47,6 +50,7 @@ __all__ = [
     "TITLE_MAX_CHARS",
     "TOKENS_PER_WORD",
     "UNTRUSTED_NOTE",
+    "call_on_worker",
     "check_page_texts",
     "fallback_summary",
     "generate_description",
@@ -55,9 +59,9 @@ __all__ = [
     "neutralize_tags",
     "parse_summary",
     "parse_title",
+    "run_scope",
     "shutdown_pool",
     "summarize_tree",
-    "wait_first",
 ]
 
 Node = dict[str, Any]
@@ -72,7 +76,7 @@ PROMPT_TITLE_MAX_CHARS = 300  # a section title shown in a prompt
 PROMPT_HEADINGS_MAX_CHARS = 4000  # the fused headings a same-page retitle prompt lists
 DESCRIPTION_MAX_CHARS = 2000
 DESCRIPTION_INPUT_MAX_CHARS = 60_000
-POLL_SECONDS = 0.25  # the scheduler wakes this often, so Ctrl-C is honoured promptly
+POLL_SECONDS = 0.25  # Finished.wait wakes this often, so Ctrl-C is honoured promptly
 _TRUNCATED = "\n[... text truncated ...]"
 
 UNTRUSTED_NOTE = (
@@ -123,31 +127,82 @@ def _clean(text: str, limit: int) -> str:
     return text
 
 
-def wait_first(futures: Iterable[Future[Any]]) -> set[Future[Any]]:
-    """Block until at least one of ``futures`` is done and return the done ones
-    (an empty set at once when there are none).
+class Finished:
+    """The calls one loop has submitted, handed back as they end.
 
-    Waits in short slices rather than one long block, so a KeyboardInterrupt reaches
-    the waiting thread promptly on every platform (a plain blocking wait defers it on
-    Windows until some call finishes).
+    ``watch`` each future once, when it is submitted; ``wait`` then blocks until one
+    not returned before is done. Not ``concurrent.futures.wait``: that never returns
+    for a future dropped by ``shutdown(cancel_futures=True)``, and an exception a
+    signal handler raises inside it can leave the futures locked, which blocks their
+    workers for good.
     """
-    pending = list(futures)
-    if not pending:
-        return set()
-    while True:
-        done, _ = wait(pending, timeout=POLL_SECONDS, return_when=FIRST_COMPLETED)
-        if done:
+
+    def __init__(self) -> None:
+        self._done: SimpleQueue[Future[Any]] = SimpleQueue()
+
+    def watch(self, future: Future[Any]) -> Future[Any]:
+        future.add_done_callback(self._done.put)
+        return future
+
+    def wait(self) -> list[Future[Any]]:
+        """Every future that ended since the last call, and at least one. Waits in short
+        slices, so Ctrl-C is honoured promptly on every platform (Windows defers it
+        while a blocking wait lasts)."""
+        while True:
+            try:
+                done = [self._done.get(timeout=POLL_SECONDS)]
+            except Empty:
+                continue
+            while not self._done.empty():
+                done.append(self._done.get())
             return done
 
 
-def shutdown_pool(pool: ThreadPoolExecutor, exc: BaseException | None) -> None:
+def run_scope(llm: Any) -> AbstractContextManager[Any]:
+    """``with run_scope(llm) as llm:`` a client for this run alone, cancelled when the
+    block raises. Any other client than a plain :class:`~glosa.llm.http.LLMClient`
+    (one already scoped, a subclass, a stand-in) is used as it is."""
+    from .llm.http import LLMClient
+
+    if type(llm) is not LLMClient:
+        return nullcontext(llm)
+    return llm.scoped()
+
+
+def shutdown_pool(pool: ThreadPoolExecutor, exc: BaseException | None, llm: Any = None) -> None:
     """Shut a worker pool down after a run, dropping the work not yet started.
 
-    On success or an ordinary error it waits for the calls in flight, so no worker
-    outlives the run; on an interrupt (KeyboardInterrupt, SystemExit) it returns at
-    once and lets those calls finish in the background.
+    After a failure ``exc`` the calls in flight are ended first (when ``llm`` is a
+    run's own client, see :func:`run_scope`). It then waits for the workers after a
+    success or one of glosa's own errors, so none outlives the run. After anything
+    else (an interrupt, or an exception a signal handler raised, such as a task
+    queue's time limit) it returns at once.
     """
-    pool.shutdown(wait=exc is None or isinstance(exc, Exception), cancel_futures=True)
+    if exc is not None and hasattr(llm, "cancel"):
+        llm.cancel()
+    pool.shutdown(wait=exc is None or isinstance(exc, GlosaError), cancel_futures=True)
+
+
+_T = TypeVar("_T")
+
+
+def call_on_worker(fn: Callable[[], _T], llm: Any) -> _T:
+    """Run one model call on a worker thread and wait for it here.
+
+    A signal handler's exception then never lands inside the HTTP client: there a
+    TimeoutError would be taken for a network failure and retried.
+    """
+    pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="glosa-call")
+    try:
+        done = Finished()
+        future = done.watch(pool.submit(fn))
+        done.wait()
+        result: _T = future.result()
+    except BaseException as exc:
+        shutdown_pool(pool, exc, llm)
+        raise
+    shutdown_pool(pool, None)
+    return result
 
 
 def _collapsed_prefix(text: str, limit: int) -> str:
@@ -596,9 +651,9 @@ def summarize_tree(
     from :mod:`glosa.optimize`) may get a model-written title (capped at 300 chars);
     the flag is removed at the end. At most ``concurrency`` calls run at once.
 
-    Raises the first fatal :class:`LLMError` (pending work is cancelled, and the
-    calls in flight are waited for), and :class:`LLMError` when calls were made but
-    none produced a summary. On KeyboardInterrupt it returns at once.
+    Raises the first fatal :class:`LLMError` (pending work and the calls in flight
+    are ended, see :func:`shutdown_pool`), and :class:`LLMError` when calls were made
+    but none produced a summary.
     """
     if not isinstance(structure, list):
         raise InvalidInputError("structure must be a list of nodes")
@@ -653,6 +708,7 @@ def summarize_tree(
     failure: LLMError | None = None
     pool = ThreadPoolExecutor(max_workers=concurrency, thread_name_prefix="glosa-summary")
     in_flight: dict[Future[_Outcome | None], int] = {}
+    done = Finished()
     try:
         while ready or in_flight:
             while ready and len(in_flight) < concurrency:
@@ -660,10 +716,10 @@ def summarize_tree(
                 if nodes[i].get("summary"):
                     finished(i)  # already summarized: kept as is
                     continue
-                in_flight[pool.submit(run.summarize, i)] = i
+                in_flight[done.watch(pool.submit(run.summarize, i))] = i
             if not in_flight:
                 continue
-            for fut in sorted(wait_first(in_flight), key=in_flight.__getitem__):
+            for fut in sorted(done.wait(), key=in_flight.__getitem__):
                 i = in_flight.pop(fut)
                 outcome = fut.result()  # a fatal LLMError (or a bug) propagates from here
                 if outcome is None:  # cancelled
@@ -680,7 +736,7 @@ def summarize_tree(
                 finished(i)
     except BaseException as exc:
         run.cancel.set()  # workers not started yet return without a call
-        shutdown_pool(pool, exc)
+        shutdown_pool(pool, exc, llm)
         raise
     shutdown_pool(pool, None)
 
@@ -741,12 +797,16 @@ def generate_description(
         untrusted=UNTRUSTED_NOTE, structure=neutralize_tags(listing)
     )
     del listing
-    try:
-        reply = llm.complete_text(
-            prompt, model=model, usage=usage, reasoning_effort=reasoning_effort
-        )
-    except LLMError as err:
-        if err.fatal:
-            raise
-        return ""
+
+    def ask() -> str:
+        try:
+            return llm.complete_text(
+                prompt, model=model, usage=usage, reasoning_effort=reasoning_effort
+            )
+        except LLMError as err:
+            if err.fatal:
+                raise
+            return ""
+
+    reply = call_on_worker(ask, llm)
     return _clean(" ".join((reply or "").split()), DESCRIPTION_MAX_CHARS)

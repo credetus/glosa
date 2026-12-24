@@ -57,10 +57,17 @@ from itertools import accumulate
 from typing import TYPE_CHECKING, Any
 
 from .config import IndexConfig
-from .errors import ConfigError, DocumentRejected, GlosaError, InvalidInputError, LLMError
+from .errors import (
+    CallCancelled,
+    ConfigError,
+    DocumentRejected,
+    GlosaError,
+    InvalidInputError,
+    LLMError,
+)
 from .llm.json import parse_json, parse_json_object
 from .optimize import add_intro_nodes, merge_tree
-from .summarize import shutdown_pool, summarize_tree, wait_first
+from .summarize import Finished, shutdown_pool, summarize_tree
 from .text import clean_title, estimate_tokens
 from .tree import (
     INTRO_SUFFIX,
@@ -790,10 +797,6 @@ class _StepFailed(Exception):
     """A mode step produced nothing usable; the mode falls back."""
 
 
-class _Cancelled(Exception):
-    """The run was aborted by an error elsewhere."""
-
-
 class _Verdict:
     __slots__ = ("accuracy", "checked", "correct", "incorrect")
 
@@ -855,16 +858,16 @@ class _Run:
         self._toc_cache: dict[str, list[Node] | None] = {}
 
     def close(self, exc: BaseException | None = None) -> None:
-        """Stop the run's pool: queued work is dropped; the calls in flight are waited
-        for, except after an interrupt (KeyboardInterrupt, SystemExit)."""
+        """Stop the run's pool: queued work is dropped and, after a failure, the calls in
+        flight are ended (see :func:`glosa.summarize.shutdown_pool`)."""
         self.cancel.set()
-        shutdown_pool(self.pool, exc)
+        shutdown_pool(self.pool, exc, self.llm)
 
     # ----------------------------------------------------------------- pool plumbing
 
     def _guarded(self, fn: Callable[..., Any], args: tuple[Any, ...]) -> Any:
         if self.cancel.is_set():
-            raise _Cancelled
+            raise CallCancelled
         return fn(*args)
 
     def _submit(self, fn: Callable[..., Any], *args: Any) -> Future[Any]:
@@ -872,14 +875,16 @@ class _Run:
 
     def _abort(self, exc: BaseException) -> None:
         with self._lock:
-            if self.error is None and not isinstance(exc, _Cancelled):
+            if self.error is None and not isinstance(exc, CallCancelled):
                 self.error = exc
         self.cancel.set()
 
     def _result(self, fut: Future[Any]) -> Any:
         """Wait for one step (in short slices, so Ctrl-C is honoured) and return its result."""
         try:
-            wait_first((fut,))
+            done = Finished()
+            done.watch(fut)
+            done.wait()
             return fut.result()
         except BaseException as exc:
             self._abort(exc)
@@ -898,13 +903,14 @@ class _Run:
         results: list[Any] = [None] * len(arg_list)
         window = 4 * self.concurrency
         pending: dict[Future[Any], int] = {}
+        done = Finished()
         index = 0
         try:
             while index < len(arg_list) or pending:
                 while index < len(arg_list) and len(pending) < window:
-                    pending[self._submit(fn, *arg_list[index])] = index
+                    pending[done.watch(self._submit(fn, *arg_list[index]))] = index
                     index += 1
-                for fut in wait_first(pending):
+                for fut in done.wait():
                     i = pending.pop(fut)
                     exc = fut.exception()
                     if exc is not None:
@@ -1587,6 +1593,7 @@ class _Run:
         threads (which only wait on the model pool), so the pool never waits on itself."""
         queue: deque[tuple[Node, tuple[int, int] | None, int]] = deque((n, None, 0) for n in roots)
         running: dict[Future[Any], tuple[Node, tuple[int, int], int]] = {}
+        done = Finished()
         jobs = ThreadPoolExecutor(
             max_workers=self.concurrency, thread_name_prefix="glosa-standard-split"
         )
@@ -1597,12 +1604,13 @@ class _Run:
                     node, split, depth = queue.popleft()
                     if self._splittable(node, split, depth):
                         span = (node["start_index"], node["end_index"])
-                        running[jobs.submit(self._split_node, node)] = (node, span, depth)
+                        job = done.watch(jobs.submit(self._split_node, node))
+                        running[job] = (node, span, depth)
                     else:
                         queue.extend((c, split, depth + 1) for c in node.get("nodes") or ())
                 if not running:
                     break
-                for fut in wait_first(running):
+                for fut in done.wait():
                     node, span, depth = running.pop(fut)
                     exc = fut.exception()
                     if exc is not None:
@@ -1613,7 +1621,7 @@ class _Run:
             self._abort(exc)
             raise
         finally:
-            shutdown_pool(jobs, error)
+            shutdown_pool(jobs, error, self.llm)
 
 
 # --------------------------------------------------------------------------- public API
@@ -1664,8 +1672,7 @@ def build_tree(
     Raises :class:`~glosa.errors.DocumentRejected` when no page carries text, the
     first fatal :class:`~glosa.errors.LLMError`, and the summary errors of
     :func:`glosa.summarize.summarize_tree`. When no structure passes verification,
-    the verified entries are kept, or else the pages are grouped into ranges. On
-    KeyboardInterrupt it returns at once, without waiting for the calls in flight.
+    the verified entries are kept, or else the pages are grouped into ranges.
     """
     pages = _check_pages(page_texts)
     cfg = _check_cfg(cfg)
@@ -1690,7 +1697,7 @@ def build_tree(
     try:
         try:
             structure = run.parse()
-        except _Cancelled:
+        except CallCancelled:
             if run.error is not None:
                 raise run.error from None
             raise GlosaError("standard indexing was cancelled") from None

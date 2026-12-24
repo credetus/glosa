@@ -146,6 +146,29 @@ def status_retryable(status: int | None, headers: Any = None) -> bool:
     return status in RETRY_STATUS or status >= 500
 
 
+def reraise_caller_timeout(exc: BaseException) -> None:
+    """Raise the caller's own ``TimeoutError`` again when httpx reports it as a network timeout.
+
+    httpcore turns every ``TimeoutError`` into a read (or write, connect) timeout, also
+    one that a signal handler raised while the socket was waiting; retried as a
+    transport failure, the caller's time limit would be lost. A signal handler is told
+    apart by its frame: it is given the frame it interrupted, which is also the one below it.
+    """
+    root: BaseException | None = exc
+    while root is not None and not isinstance(root, TimeoutError):
+        root = root.__cause__ or root.__context__  # httpcore re-raises "from None"
+    tb = root.__traceback__ if root is not None else None
+    while tb is not None:
+        frame, tb = tb.tb_frame, tb.tb_next
+        below = frame.f_back
+        if below is None:
+            continue
+        for value in tuple(frame.f_locals.values()):
+            if value is below or (type(value) is tuple and any(v is below for v in value)):
+                assert root is not None
+                raise root
+
+
 def exception_retryable(exc: BaseException) -> bool:
     """True when ``exc`` (or its cause chain) is a retryable httpx transport failure."""
     import httpx  # only reached once glosa.llm.http (and so httpx) is loaded

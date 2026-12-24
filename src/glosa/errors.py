@@ -57,6 +57,10 @@ class GlosaError(Exception):
         self.partial_answer: str | None = None
 
 
+class CallCancelled(Exception):
+    """Internal: the run a model call belongs to has ended. Never reaches a caller."""
+
+
 class ConfigError(GlosaError, ValueError):
     """Invalid client, backend or limits configuration."""
 

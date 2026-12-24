@@ -285,6 +285,18 @@ class _PageRows:
 # --------------------------------------------------------------------------- store
 
 
+def _exists(path: str) -> bool:
+    """``os.path.lexists``, which would take a time limit raised as TimeoutError (an
+    OSError) for a missing file."""
+    try:
+        os.lstat(path)
+    except TimeoutError:
+        raise
+    except (OSError, ValueError):
+        return False
+    return True
+
+
 class DocStore:
     """Documents, page texts and trees in one SQLite file at ``<root>/glosa.db``.
 
@@ -864,13 +876,13 @@ class DocStore:
         and ``create`` is False.
         """
         if self._ready:
-            if os.path.exists(self._db_path):
+            if _exists(self._db_path):
                 return True
             self._ready = False  # the file vanished: start over
         with self._init_lock:
             if self._ready:
                 return True
-            if not os.path.lexists(self._db_path):
+            if not _exists(self._db_path):
                 if not create:
                     return False
                 self._create_files()

@@ -230,7 +230,7 @@ _RERAISE = {
     ("indexer.py", "submit_document"),  # wraps it; the original stays the __cause__
     ("chat.py", "events"),  # raises, unless the stream was closed
     ("llm/http.py", "_run"),  # raises, unless the stream was closed
-    ("llm/http.py", "__del__"),  # Python drops what a finalizer raises anyway
+    ("llm/http.py", "_shut"),  # best effort
     ("llm/http.py", "_abort"),  # best effort, in the thread that closes a stream
 }
 
