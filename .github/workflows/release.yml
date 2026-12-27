@@ -3,11 +3,14 @@ name: Release
 # Publishes glosa when a version tag is pushed:
 #
 #   v0.2.1rc1, v0.2.1b1, v0.2.1.dev1   pre-release   -> TestPyPI
-#   v0.2.1                             final release -> PyPI, once approved in the "pypi" environment
+#   v0.2.1                             final release -> PyPI, once approved in the "pypi" environment,
+#                                      then a GitHub release with its CHANGELOG.md section as notes
 #
 # Nothing is published unless the tagged commit is on main, the tag is "v" + the
-# version in src/glosa/_version.py, and lint, type check and tests all pass.
+# version in src/glosa/_version.py, a final release has a "## 0.2.1" section in
+# CHANGELOG.md, and lint, type check and tests all pass, also those of the built package.
 # Check a tag before pushing it:  uv run python .github/scripts/release_target.py v0.2.1rc1
+#                                 python .github/scripts/release_notes.py 0.2.1
 
 on:
   push:
@@ -47,6 +50,11 @@ jobs:
       - name: The tag matches the package version
         id: target
         run: uv run --locked python .github/scripts/release_target.py "$GITHUB_REF_NAME"
+      - name: A final release has its CHANGELOG.md section
+        if: steps.target.outputs.index == 'pypi'
+        env:
+          VERSION: ${{ steps.target.outputs.version }}
+        run: python3 .github/scripts/release_notes.py "$VERSION" > /dev/null
 
   lint:
     name: Lint and type check
@@ -123,9 +131,31 @@ jobs:
           path: dist/
           if-no-files-found: error
 
+  test-package:
+    name: Test the built package
+    # Runs the sdist's own tests against the installed wheel, as anyone who repackages glosa
+    # does: a test that needs a file the sdist leaves out has to skip.
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - name: Install the wheel and unpack the sdist without its sources
+        run: |
+          uv venv --python 3.13
+          uv pip install dist/*.whl pytest
+          mkdir sdist
+          tar -xzf dist/*.tar.gz -C sdist --strip-components=1 --exclude='*/src'
+      - run: ../.venv/bin/python -m pytest
+        working-directory: sdist
+
   publish-testpypi:
     name: Publish to TestPyPI
-    needs: [check-tag, build]
+    needs: [check-tag, build, test-package]
     if: needs.check-tag.outputs.index == 'testpypi'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -145,7 +175,7 @@ jobs:
 
   publish-pypi:
     name: Publish to PyPI
-    needs: [check-tag, build]
+    needs: [check-tag, build, test-package]
     if: needs.check-tag.outputs.index == 'pypi'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -160,3 +190,35 @@ jobs:
           name: dist
           path: dist/
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  github-release:
+    name: Create the GitHub release
+    # Runs only after a PyPI publish: publish-pypi is skipped for pre-release
+    # tags, and this job with it, so TestPyPI tags get no GitHub release.
+    needs: [check-tag, publish-pypi]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # create the release; no other job can write to the repository
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.check-tag.outputs.version }}
+        run: |
+          # A release made by hand, or by an earlier run of this job, is left as it is.
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "::notice::A GitHub release for $TAG already exists; left unchanged."
+            exit 0
+          fi
+          python3 .github/scripts/release_notes.py "$VERSION" > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" dist/* --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
