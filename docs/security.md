@@ -4,7 +4,9 @@ glosa treats PDFs, their text, titles and metadata, model output and tool
 arguments as **untrusted**:
 
 - **Secrets**: the API key, header values and URL query values never appear in
-  `repr()`, exception messages or glosa's logs. Request bodies and document
+  `repr()`. When a server repeats them, they are removed from exception messages and
+  glosa's logs: the key always, the others from 8 characters on, because shorter ones
+  could be ordinary words. So put a shorter secret in `api_key`. Request bodies and document
   text are never logged. Note that httpx's own INFO log line shows the
   request URL, so put credentials in `api_key` or `headers`, not in the URL.
 - **Transport**: http(s) base URLs only, credentials embedded in the URL are refused,
@@ -33,8 +35,12 @@ arguments as **untrusted**:
 - **Ids and SQL**: document ids are checked against a strict pattern before
   use, and all SQL is parametrized.
 - **Prompt injection**: titles are cleaned of control and bidi characters,
-  document content reaches the model only as tool output, and the system prompt
-  tells it to treat that content as data. The tools enforce the `doc_id` scope
+  and document content is marked as untrusted data. While indexing, page text is sent
+  between `<document>` tags with such a note, and tags like these inside the text are
+  escaped. In a chat, page text reaches the model only as tool output, which the system
+  prompt tells it to treat as data; with `doc_id`, the first message also has the
+  document's name, description and metadata. Page text includes what a reader of the PDF
+  does not see, such as white text or text outside the visible page. The tools enforce the `doc_id` scope
   themselves, so documents outside the scope look missing. `remove_document`
   is off unless you opt in, and the built-in chat never offers it. One answer
   runs at most 32 tool calls per model turn and adds at most 2,000,000

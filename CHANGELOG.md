@@ -4,6 +4,67 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## 0.3.0 - unreleased
+
+**Index your flash documents again.** 0.2.0 stored each table cell on a line of its own,
+so rows could not be read back; documents stored by it keep that text.
+`client.get_document(doc_id)["indexed_by"]` is `None` for them. Both versions can use the
+same library.
+
+### Added
+
+- `submit_document` and `get_document` report what a document lost: pages without text (unreadable, pictures
+  only, blank), pages that were cut, pages whose headings may be missing, damaged parts
+  of the PDF, and the glosa version that indexed it. The chat model is told when a page
+  it reads is empty or cut.
+- `DocumentRejected.reason` says why a PDF was refused, so a caller can tell a scan
+  (`"no_text"`) from a file that standard mode may index (`"no_structure"`).
+- `GlosaClient.import_pageindex(storage_path)` copies a local pageindex library, without
+  the PDFs or a model.
+
+### Changed
+
+- Flash mode stores and summarizes the plain page text, in which a table row stays one
+  line.
+- Summaries are written while the outline is still being refined, and 16 model calls run
+  at once instead of 8 (`index.summary_concurrency`). Indexing three PDFs of 85 to 100
+  pages took 22 to 31% less time than with 0.2.0 when every reply took one second.
+- Summaries ask the model not to think (`reasoning_effort="none"`), and chats send a
+  `prompt_cache_key`, as pageindex does. A server that refuses a field is asked again
+  without it, and your own settings win.
+
+### Fixed
+
+- Time limits: an exception raised by a signal handler, such as Celery's
+  `SoftTimeLimitExceeded`, was swallowed when it arrived while a page was read or a tool
+  ran. The page was stored empty and the task ran on.
+- An error or a time limit during indexing no longer waits for the model calls under way,
+  and no thread is left waiting. A refused API key ends the run at once.
+- Standard mode: when the model refuses a group of pages, it is asked again for smaller
+  groups instead of losing their headings, and misplaced headings are searched over more
+  pages.
+- Long sections are divided up to their last page; only their first pages were looked at.
+- Text that a PDF prints but marks as a blank is read. Some tagged PDFs give whole
+  paragraphs a replacement text that is only a tab, and PDFium then returns the tab: one
+  document in the benchmark lost paragraphs on 47 of its 142 pages this way.
+- Headings printed over several lines or numbered as in an appendix ("B.3.1.") are found
+  in the text again, so a section's summary is no longer made from its neighbours' text.
+- Turned (landscape) pages are laid out the way they are shown.
+- A page too complex for the layout engine keeps its text instead of failing the document
+  or being stored empty.
+- PDFium's marker for a hyphen at a line end (U+FFFE) becomes `-` in both modes.
+- A local model server that answers one request at a time no longer fails a document with
+  timeouts: after a timeout, glosa sends it half as many requests at once, unless other
+  replies came quickly meanwhile.
+- A process forked while another thread reads a PDF or the library no longer hangs or
+  loses documents.
+- Two clients of one library in the same process no longer break it for a second process
+  that writes ("disk I/O error"), on Linux and other POSIX systems.
+- What a call interrupted by a time limit or Ctrl-C leaves behind no longer closes the
+  database connection of a later call ("Cannot operate on a closed database").
+- A user's field that a server refuses is still left out from then on, but now with a
+  warning in the log.
+
 ## 0.2.0 - 2026-12-18
 
 A restart of the `glosa` package: a slim, local-only, memory-lean rewrite of

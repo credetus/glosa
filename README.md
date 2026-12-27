@@ -36,12 +36,15 @@ with `client.get_document_id("attention.pdf")` instead of indexing it again.
   to tune. Sections stay whole, so the model reads them in context.
 - **Answers you can check.** Ask for citations and each claim points to the
   page it came from.
+- **Tables stay readable, and gaps are reported.** A table row is stored as one line.
+  Pages without text, such as scans, are listed for each document, and the model is told
+  about them.
 - **Your choice of model.** OpenAI, Azure OpenAI, OpenRouter, or a local model
   through Ollama, LM Studio, vLLM or llama.cpp.
 - **Fast indexing.** The outline comes from the PDF's own layout and
   bookmarks. The model only refines it and writes the summaries.
 - **Small and local.** Two dependencies, one SQLite file, no telemetry and no
-  services to run. Indexing an 86-page paper peaks at about 68 MB of memory.
+  services to run. Indexing an 86-page paper peaks at about 72 MB of memory.
 - **Fits your agent.** The document tools are available as Chat Completions
   tool definitions or as plain Python functions.
 
@@ -143,8 +146,8 @@ for a complete loop.
   every method, return value and error.
 - [Security model](https://github.com/credetus/glosa/blob/main/docs/security.md)
   and [memory use](https://github.com/credetus/glosa/blob/main/docs/memory.md).
-- Coming from pageindex? glosa keeps its method names and builds cleaner
-  outlines from PDF bookmarks: see
+- Coming from pageindex? glosa keeps its method names, builds cleaner outlines from PDF
+  bookmarks and can copy your existing library: see
   [Migrating from pageindex](https://github.com/credetus/glosa/blob/main/docs/migrating-from-pageindex.md).
 
 Python 3.10+. The API is synchronous and safe to share between threads.

@@ -46,7 +46,63 @@ variables; see [Configuration](configuration.md#environment-variables).
 
 Flash mode refuses a PDF whose outline is nothing but a flat list of more than
 10 pages, and suggests `mode="standard"`. Both modes refuse a PDF without a
-text layer (scanned images: run OCR first) before any model call.
+text layer (scanned images: run OCR first) before any model call. The exception's
+`reason` tells the two apart:
+
+```python
+from glosa import DocumentRejected
+
+try:
+    doc = client.submit_document(path)
+except DocumentRejected as exc:
+    if exc.reason != "no_structure":
+        raise
+    doc = client.submit_document(path, mode="standard")
+```
+
+Afterwards, `client.get_document(doc_id)` lists pages that have no text, were cut or
+could not be read (see the [page report](api.md#page-report)).
+
+glosa reads the text a PDF contains, in the order the PDF draws it. That has limits:
+
+- A table drawn column by column, or two columns of text drawn in turns, comes out in
+  that order, so rows or lines are mixed. Most programs draw tables row by row.
+- Text inside pictures, such as scans and screenshots, is not read.
+- Text outside the visible page is read too.
+
+## Several PDFs at once
+
+PDFium, the PDF engine, is not thread-safe, so one process reads one PDF at a time.
+Threads still help while the documents wait for the model. To read PDFs in parallel, use
+one process per PDF; all of them can write to the same library:
+
+```python
+from concurrent.futures import ProcessPoolExecutor
+
+def index(path):
+    return GlosaClient(index={"model": "gpt-4.1-mini"}).submit_document(path)["doc_id"]
+
+if __name__ == "__main__":
+    with ProcessPoolExecutor(4) as pool:
+        doc_ids = list(pool.map(index, paths))
+```
+
+Each process makes up to `summary_concurrency` model calls at once.
+
+## Time limits and cancelling
+
+An exception that a signal handler raises, such as Celery's `SoftTimeLimitExceeded` or
+your own from `signal.alarm`, ends the work at once: no more model calls are sent, the
+calls under way are cut off, and nothing is stored.
+
+- From `submit_document` it arrives as the `__cause__` of a `GlosaError` with the code
+  `INTERNAL_ERROR`. From `chat` it arrives as it is. Let both end the task.
+- Raise an exception of your own rather than `TimeoutError`. Python's network code takes a
+  `TimeoutError` for a failed connection and may try the server's next address instead.
+- In rare cases Python itself replaces the exception with `ctypes.ArgumentError`, when the
+  signal arrives inside a call into PDFium. The indexing still ends with an error.
+- If the process ends while a connection is being opened, it can take up to
+  `connect_timeout` (10 s) longer to exit.
 
 ## Streaming
 

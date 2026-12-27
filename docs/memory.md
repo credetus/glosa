@@ -2,17 +2,17 @@
 
 Peak working set of fresh processes, measured with
 [`scripts/bench_memory.py`](../scripts/bench_memory.py)
-against a local mock model server (Windows 11, Python 3.13, glosa 0.2.0, PDF:
+against a local mock model server (Windows 11, Python 3.13, glosa 0.3.0, PDF:
 deepseek-r1.pdf, 86 pages; median of 3 runs):
 
 | Scenario | Peak | Over bare Python |
 |---|---|---|
-| Bare Python | 14.7 MB | |
-| `import glosa` | 15.2 MB | +0.5 MB |
-| Client + list / get / structure / outline / pages / tree with text | 21.8 MB | +7.0 MB |
-| Chat with two tool calls, then a streamed chat | 33.7 MB | +18.9 MB |
-| Flash parse of the PDF, no model | 64.6 MB | +49.9 MB |
-| Full flash `submit_document` (parse, refine, summarize, store) | 67.8 MB | +53.1 MB |
+| Bare Python | 15.1 MB | |
+| `import glosa` | 15.8 MB | +0.7 MB |
+| Client + list / get / structure / outline / pages / tree with text | 22.5 MB | +7.4 MB |
+| Chat with two tool calls, then a streamed chat | 34.3 MB | +19.1 MB |
+| Flash parse of the PDF, no model | 66.0 MB | +50.9 MB |
+| Full flash `submit_document` (parse, refine, summarize, store) | 72.0 MB | +56.8 MB |
 
 How glosa stays small:
 
