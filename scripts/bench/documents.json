@@ -1,0 +1,122 @@
+{
+ "apple-10k-2023": {
+  "url": "https://s2.q4cdn.com/470004039/files/doc_earnings/2023/q4/filing/_10-K-Q4-2023-As-Filed.pdf",
+  "sha256": "e36d41ed3a32874efba3e33dc89ef7e1329e32a26e91b453cb0e9b680288a783",
+  "pages": 80
+ },
+ "attention": {
+  "url": "https://arxiv.org/pdf/1706.03762v7",
+  "sha256": "bdfaa68d8984f0dc02beaca527b76f207d99b666d31d1da728ee0728182df697",
+  "pages": 15
+ },
+ "brk-ar-2023": {
+  "url": "https://www.berkshirehathaway.com/2023ar/2023ar.pdf",
+  "sha256": "2132b85f9c472a6f0b141551adb08d93f88db28e6a3794e7e2b13ca3f8a57b5b",
+  "pages": 152
+ },
+ "c-n1570": {
+  "url": "https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf",
+  "sha256": "208969fec021e4f4ce87a1873765298c73e7bbb5209b1c5868967c7adfc8492e",
+  "pages": 701
+ },
+ "census-income-2022": {
+  "url": "https://www.census.gov/content/dam/Census/library/publications/2023/demo/p60-279.pdf",
+  "sha256": "ce921ae1c54b000b3c1defbe52762a5358b9b597a6cd01aee5b84671fab598c5",
+  "pages": 62
+ },
+ "darkmatter": {
+  "url": "https://arxiv.org/pdf/hep-ph/0404175v2",
+  "sha256": "e557c12ee8a9402d158fe184b4d9fb8b899449d3f12156d6cf41f21d466db196",
+  "pages": 144
+ },
+ "deepseek-r1": {
+  "url": "https://arxiv.org/pdf/2501.12948v2",
+  "sha256": "b191b0a365a64b4ab2791d117069ed17a2933d03554a662ced58b37df52018f4",
+  "pages": 86
+ },
+ "deepseek-v3": {
+  "url": "https://arxiv.org/pdf/2412.19437v2",
+  "sha256": "812a3fd645c80725354de9d831a6785503007a60681461407f64e97305fa9330",
+  "pages": 53
+ },
+ "etsi303645": {
+  "url": "https://www.etsi.org/deliver/etsi_en/303600_303699/303645/02.01.01_60/en_303645v020101p.pdf",
+  "sha256": "4a484c2e3a7c746cd1d655ae39b617f970696f34860266598b2b1b775d7a7bd3",
+  "pages": 34
+ },
+ "fomc-sep": {
+  "url": "https://www.federalreserve.gov/monetarypolicy/files/fomcprojtabl20231213.pdf",
+  "sha256": "2811d15aface9e9453c4965d8746b1f01778bf994e692b52772cc9610a9137d6",
+  "pages": 17
+ },
+ "fontspec": {
+  "url": "https://ftp.math.utah.edu/pub/tex/historic/systems/texlive/2024/tlnet-final/archive/fontspec.doc.tar.xz",
+  "sha256": "bee494a5a8a27a6fd96bb35aea887003bf81cf3dcae8142ade6e8efd1b5b5782",
+  "pages": 68
+ },
+ "gg": {
+  "url": "https://www.btg-bestellservice.de/pdf/80201000.pdf",
+  "sha256": "ff15be8cf9bbe00ba74eb9c3d3fa376bc6bc2b1341df996734b921593c4898a0",
+  "pages": 142
+ },
+ "gpt4": {
+  "url": "https://arxiv.org/pdf/2303.08774v6",
+  "sha256": "c33a66dadca2388d7b172d6293b00dc32b71110c6f38fafe0d41112e61be7774",
+  "pages": 100
+ },
+ "ipcc-spm": {
+  "url": "https://www.ipcc.ch/report/ar6/syr/downloads/report/IPCC_AR6_SYR_SPM.pdf",
+  "sha256": "3e347d04913c8fcc180c10efec372681554f3d735a7f0b2e6c7d991ddbb29c11",
+  "pages": 42
+ },
+ "irs-p15": {
+  "url": "https://www.irs.gov/pub/irs-prior/p15--2024.pdf",
+  "sha256": "3a15da95e39b24f2b6c61f4abc85298c897f57600c3508f9381fab7180a092e0",
+  "pages": 57
+ },
+ "irs-p501": {
+  "url": "https://www.irs.gov/pub/irs-prior/p501--2023.pdf",
+  "sha256": "1481957f02fbeb0a096b8b4e19fcc57e107ddb9fdc7ef7b850bad72fcc2acc8d",
+  "pages": 30
+ },
+ "llama2": {
+  "url": "https://arxiv.org/pdf/2307.09288v2",
+  "sha256": "1df284ce95f783002074bfe8f21d47c646b396ceb1736ea3ec0ea212fc070d91",
+  "pages": 77
+ },
+ "nasa-se": {
+  "url": "https://www.nasa.gov/wp-content/uploads/2018/09/nasa_systems_engineering_handbook_0.pdf",
+  "sha256": "8eeb4887a4dc57a23049da7dd2ed556833cf98e214b240468d987873164ff688",
+  "pages": 297
+ },
+ "nist-800-63b": {
+  "url": "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-63b.pdf",
+  "sha256": "ccfce7510a1267933f912d023306c6e7d485f21be63d271108b61aad6139127e",
+  "pages": 80
+ },
+ "nist-ai-rmf": {
+  "url": "https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.100-1.pdf",
+  "sha256": "7576edb531d9848825814ee88e28b1795d3a84b435b4b797d3670eafdc4a89f1",
+  "pages": 48
+ },
+ "rfc9110": {
+  "url": "https://www.rfc-editor.org/rfc/rfc9110.pdf",
+  "sha256": "60b30efa1048900833d1758440247fe8ac85a3134f2327388dcb24e07d814c89",
+  "pages": 194
+ },
+ "scotus-loper": {
+  "url": "https://www.supremecourt.gov/opinions/23pdf/22-451_7m58.pdf",
+  "sha256": "12f5ea075004886774c25e7831ea1608fd0f831f0113e83bb0e85811c0a4bb6e",
+  "pages": 114
+ },
+ "uscons": {
+  "url": "https://www.govinfo.gov/content/pkg/CDOC-110hdoc50/pdf/CDOC-110hdoc50.pdf",
+  "sha256": "7f29c4a79e310cc7bcee5f3fd07fb1367e463bd4530fa5d854ebdd4fd4402e57",
+  "pages": 85
+ },
+ "usgs-mcs2024": {
+  "url": "https://pubs.usgs.gov/periodicals/mcs2024/mcs2024.pdf",
+  "sha256": "a4da4050fc9a63a98538960a531d93c6b758c689f01d66a09a49796f58a5a562",
+  "pages": 216
+ }
+}
